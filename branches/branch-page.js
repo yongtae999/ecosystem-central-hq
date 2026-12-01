@@ -1,6 +1,6 @@
 /**
  * Branch Dedicated Monitor Orchestrator
- * High-Reliability 3D Satellite GIS Engine & Local Telemetry
+ * 3D Satellite GIS Engine & Auto-Rollup from Activity Logs (v6)
  */
 
 class BranchMonitorApp {
@@ -14,10 +14,102 @@ class BranchMonitorApp {
     window.branchApp = this;
   }
 
+  /**
+   * 활동 1건의 수거량(kg) 계산 (species_results 합계 우선)
+   */
+  computeActivityHarvestKg(act) {
+    if (!act) return null;
+    if (Array.isArray(act.species_results) && act.species_results.length > 0) {
+      let hasVal = false;
+      let sum = 0;
+      act.species_results.forEach(item => {
+        if (item && item.kg !== null && item.kg !== undefined && item.kg !== '') {
+          const num = Number(item.kg);
+          if (!isNaN(num)) {
+            sum += num;
+            hasVal = true;
+          }
+        }
+      });
+      return hasVal ? sum : null;
+    }
+    if (act.harvest_kg !== null && act.harvest_kg !== undefined && act.harvest_kg !== '') {
+      const num = Number(act.harvest_kg);
+      return isNaN(num) ? null : num;
+    }
+    return null;
+  }
+
+  isActivityUnentered(act) {
+    if (!act) return true;
+    const noWorkers = act.worker_count === null || act.worker_count === undefined || act.worker_count === '';
+    const noHarvest = this.computeActivityHarvestKg(act) === null;
+    const noArea = act.area_m2 === null || act.area_m2 === undefined || act.area_m2 === '';
+    return noWorkers && noHarvest && noArea;
+  }
+
+  /**
+   * 작업일지(activitiesData) 기준으로 지부 사업별 누계 자동 합산
+   * (예비 지부 배열이나 projects.json의 legacy_* 수치는 화면 계산에 사용하지 않음)
+   */
+  recalculateBranchProjectStats() {
+    const activeActs = (this.activitiesData || []).filter(a => a && a.deleted !== true);
+
+    this.projectsData.forEach(p => {
+      const projActs = activeActs.filter(a => a.project_id === p.id);
+      let totalArea = 0;
+      let areaMissingCount = 0;
+      let totalHarvest = 0;
+      let totalWorkers = 0;
+      let unenteredCount = 0;
+      const speciesTotals = {};
+
+      projActs.forEach(a => {
+        const isEmpty = this.isActivityUnentered(a);
+        if (isEmpty) unenteredCount += 1;
+
+        if (a.area_m2 !== null && a.area_m2 !== undefined && a.area_m2 !== '' && !isNaN(Number(a.area_m2))) {
+          totalArea += Number(a.area_m2);
+        } else {
+          areaMissingCount += 1;
+        }
+
+        if (a.worker_count !== null && a.worker_count !== undefined && a.worker_count !== '' && !isNaN(Number(a.worker_count))) {
+          totalWorkers += Number(a.worker_count);
+        }
+
+        if (Array.isArray(a.species_results) && a.species_results.length > 0) {
+          let actHarvest = 0;
+          a.species_results.forEach(sr => {
+            if (!sr || !sr.species) return;
+            const kgVal = (sr.kg !== null && sr.kg !== undefined && sr.kg !== '') ? Number(sr.kg) : 0;
+            if (!isNaN(kgVal)) {
+              actHarvest += kgVal;
+              if (kgVal > 0) {
+                speciesTotals[sr.species] = (speciesTotals[sr.species] || 0) + kgVal;
+              }
+            }
+          });
+          a.harvest_kg = actHarvest;
+          totalHarvest += actHarvest;
+        } else if (!isEmpty && a.harvest_kg !== null && a.harvest_kg !== undefined && a.harvest_kg !== '') {
+          totalHarvest += Number(a.harvest_kg) || 0;
+        }
+      });
+
+      p.total_area_m2 = totalArea;
+      p.area_missing_count = areaMissingCount;
+      p.total_harvest_kg = totalHarvest;
+      p.total_workers = totalWorkers;
+      p.work_count = projActs.length;
+      p.unentered_work_count = unenteredCount;
+      p.species_totals = speciesTotals;
+    });
+  }
+
   async init() {
     const t = Date.now();
     try {
-      // 1. Fetch branches, projects, and activities with robust fallback
       let bRes = null;
       let pRes = null;
       let aRes = [];
@@ -32,96 +124,89 @@ class BranchMonitorApp {
         pRes = results[1];
         aRes = results[2] || [];
       } catch (e) {
-        console.warn("Path fetch fallback:", e);
+        console.warn('Path fetch fallback:', e);
       }
 
-      // Built-in fallback branches dataset
+      // 예비 지부 배열 (3단계에서 제거 예정 — 누계 수치는 0으로 두어 화면 계산에 미사용)
       if (!bRes || !Array.isArray(bRes)) {
         bRes = [
-          { id: "daejeon-chungnam-sejong", name: "대전·충남·세종 지부", short_name: "대전충남세종", region_code: "DCS", lat: 36.473633, lng: 127.135716, zoom: 15.5, address: "충청남도 공주시 번영1로 99 (신관동)", tel: "041-932-6068", leader: "공 석", manager: "국장 권용태 (010-5871-4842)", status: "active", active_projects_count: 2, total_work_area_m2: 162000, total_harvest_kg: 5130, dashboard_url: "https://yongtae999.github.io/geumgang-drone-monitor/" },
-          { id: "jeonbuk", name: "전북 지부", short_name: "전북", region_code: "JB", lat: 35.929300, lng: 126.953120, zoom: 15.5, address: "전북특별자치도 익산시 목천로 7길 19 102호", tel: "063-853-7888", leader: "지부장 정영국 (010-5678-0000)", manager: "국장 양현진 (010-9444-2082)", status: "active", active_projects_count: 2, total_work_area_m2: 0, total_harvest_kg: 0, dashboard_url: "branches/jeonbuk/index.html" },
-          { id: "seoul-gyeonggi", name: "서울·인천·경기 지부", short_name: "서울인천경기", region_code: "SIG", lat: 37.818450, lng: 127.181230, zoom: 15.5, address: "경기도 포천시 가산면 가산로 321(마산리)", tel: "031-542-3480", leader: "지부장 이인모", manager: "국장 문혜선", status: "standby", active_projects_count: 0, total_work_area_m2: 0, total_harvest_kg: 0 },
-          { id: "gangwon", name: "강원 지부", short_name: "강원", region_code: "GW", lat: 37.324991, lng: 127.980181, zoom: 15.5, address: "강원특별자치도 원주시 양지로 70", tel: "033-734-4010", leader: "지부장 심영배", manager: "국장 임문수", status: "standby", active_projects_count: 0, total_work_area_m2: 0, total_harvest_kg: 0 },
-          { id: "chungbuk", name: "충북 지부", short_name: "충북", region_code: "CB", lat: 36.626342, lng: 127.509700, zoom: 15.5, address: "충청북도 청주시 상당구 중고개로 187 4층", tel: "043-265-5845", leader: "지부장 연영창", manager: "국장 권태수", status: "standby", active_projects_count: 0, total_work_area_m2: 0, total_harvest_kg: 0 },
-          { id: "daegu-gyeongbuk", name: "대구·경북 지부", short_name: "대구경북", region_code: "DGB", lat: 35.896341, lng: 128.514256, zoom: 15.5, address: "대구광역시 북구 한강로4길 9", tel: "053-312-0617", leader: "지부장 류석대", manager: "국장 민경태", status: "standby", active_projects_count: 0, total_work_area_m2: 0, total_harvest_kg: 0 },
-          { id: "busan-ulsan-gyeongnam", name: "부산·울산·경남 지부", short_name: "부산울산경남", region_code: "BUG", lat: 35.189068, lng: 128.245235, zoom: 15.5, address: "경상남도 진주시 진성면 동부로 1355", tel: "055-759-2626", leader: "공 석", manager: "국장 박도범", status: "standby", active_projects_count: 0, total_work_area_m2: 0, total_harvest_kg: 0 },
-          { id: "gwangju-jeonnam", name: "광주·전남 지부", short_name: "광주전남", region_code: "GJN", lat: 35.118230, lng: 126.860983, zoom: 15.5, address: "광주광역시 서구 매월2로15번길 16", tel: "062-374-6969", leader: "공 석", manager: "국장 이범기", status: "standby", active_projects_count: 0, total_work_area_m2: 0, total_harvest_kg: 0 },
-          { id: "jeju", name: "제주 지부", short_name: "제주", region_code: "JJ", lat: 33.495502, lng: 126.517837, zoom: 15.5, address: "제주특별자치도 제주시 서광로2길 24", tel: "064-702-2682", leader: "지부장 이성근", manager: "국장 장호진", status: "standby", active_projects_count: 0, total_work_area_m2: 0, total_harvest_kg: 0 }
+          { id: 'daejeon-chungnam-sejong', name: '대전·충남·세종 지부', short_name: '대전충남세종', region_code: 'DCS', lat: 36.473633, lng: 127.135716, zoom: 15.5, address: '충청남도 공주시 번영1로 99 (신관동)', tel: '041-932-6068', leader: '공 석', manager: '국장 권용태 (010-5871-4842)', dashboard_url: 'https://yongtae999.github.io/geumgang-drone-monitor/' },
+          { id: 'jeonbuk', name: '전북 지부', short_name: '전북', region_code: 'JB', lat: 35.929300, lng: 126.953120, zoom: 15.5, address: '전북특별자치도 익산시 목천로 7길 19 102호', tel: '063-853-7888', leader: '지부장 정영국 (010-5678-0000)', manager: '국장 양현진 (010-9444-2082)', dashboard_url: 'branches/jeonbuk/index.html' },
+          { id: 'seoul-gyeonggi', name: '서울·인천·경기 지부', short_name: '서울인천경기', region_code: 'SIG', lat: 37.818450, lng: 127.181230, zoom: 15.5, address: '경기도 포천시 가산면 가산로 321(마산리)', tel: '031-542-3480', leader: '지부장 이인모', manager: '국장 문혜선' },
+          { id: 'gangwon', name: '강원 지부', short_name: '강원', region_code: 'GW', lat: 37.324991, lng: 127.980181, zoom: 15.5, address: '강원특별자치도 원주시 양지로 70', tel: '033-734-4010', leader: '지부장 심영배', manager: '국장 임문수' },
+          { id: 'chungbuk', name: '충북 지부', short_name: '충북', region_code: 'CB', lat: 36.626342, lng: 127.509700, zoom: 15.5, address: '충청북도 청주시 상당구 중고개로 187 4층', tel: '043-265-5845', leader: '지부장 연영창', manager: '국장 권태수' },
+          { id: 'daegu-gyeongbuk', name: '대구·경북 지부', short_name: '대구경북', region_code: 'DGB', lat: 35.896341, lng: 128.514256, zoom: 15.5, address: '대구광역시 북구 한강로4길 9', tel: '053-312-0617', leader: '지부장 류석대', manager: '국장 민경태' },
+          { id: 'busan-ulsan-gyeongnam', name: '부산·울산·경남 지부', short_name: '부산울산경남', region_code: 'BUG', lat: 35.189068, lng: 128.245235, zoom: 15.5, address: '경상남도 진주시 진성면 동부로 1355', tel: '055-759-2626', leader: '공 석', manager: '국장 박도범' },
+          { id: 'gwangju-jeonnam', name: '광주·전남 지부', short_name: '광주전남', region_code: 'GJN', lat: 35.118230, lng: 126.860983, zoom: 15.5, address: '광주광역시 서구 매월2로15번길 16', tel: '062-374-6969', leader: '공 석', manager: '국장 이범기' },
+          { id: 'jeju', name: '제주 지부', short_name: '제주', region_code: 'JJ', lat: 33.495502, lng: 126.517837, zoom: 15.5, address: '제주특별자치도 제주시 서광로2길 24', tel: '064-702-2682', leader: '지부장 이성근', manager: '국장 장호진' }
         ];
       }
 
-      // Built-in fallback projects dataset
       if (!pRes || !Array.isArray(pRes)) {
-        pRes = [
-          { id: "proj-dcs-geumgang-01", branch_id: "daejeon-chungnam-sejong", branch_name: "대전·충남·세종 지부", title: "천내리습지 생태계교란식물 제거사업", client: "기후부 금강유역환경청", target_species: ["가시박", "단풍잎돼지풀", "환삼덩굴"], location_name: "충청남도 금산군 제원면 천내리습지 1·2·3구간", lat: 36.126830, lng: 127.589850, total_area_m2: 162000, total_harvest_kg: 5130, live_dashboard_url: "https://yongtae999.github.io/geumgang-drone-monitor/" },
-          { id: "proj-dcs-doowoong-02", branch_id: "daejeon-chungnam-sejong", branch_name: "대전·충남·세종 지부", title: "2026년 두웅습지 외래생물 실태조사 및 확산방지 용역", client: "기후부 금강유역환경청", target_species: ["황소개구리", "미국수련"], location_name: "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역", lat: 36.832960, lng: 126.197920, total_area_m2: 0, total_harvest_kg: 0, live_dashboard_url: "" },
-          { id: "proj-jb-crayfish-01", branch_id: "jeonbuk", branch_name: "전북특별자치도 지부", title: "2026년 생태계교란 생물(미국가재) 제거사업", client: "전북지방환경청", organizer: "(사)야생생물관리협회 전북지부", status: "ongoing", status_label: "진행중", target_species: ["미국가재"], location_name: "전북 완주군 일원", lat: 35.904820, lng: 127.162050, total_area_m2: 0, total_harvest_kg: 0 },
-          { id: "proj-jb-goldenrod-02", branch_id: "jeonbuk", branch_name: "전북특별자치도 지부", title: "2026년 생태계교란 식물(양미역취 등) 제거사업", client: "전북지방환경청", organizer: "(사)야생생물관리협회 전북지부", status: "pending", status_label: "미실시 (대기)", target_species: ["양미역취", "가시박", "환삼덩굴"], location_name: "전북 익산시 춘포면 만경강 일원", lat: 35.895567, lng: 126.993717, total_area_m2: 0, total_harvest_kg: 0, live_dashboard_url: "https://yongtae999.github.io/geumgang-drone-monitor/?project=chunpo" }
-        ];
+        pRes = [];
       }
 
-      this.branchData = bRes.find(b => b.id === this.branchId) || bRes[1];
-      
-      // 2. Check dynamic projects from LocalStorage & Cloud (Server seed data always takes precedence over old local cache)
+      this.branchData = bRes.find(b => b.id === this.branchId) || bRes[0];
+
+      // 2. Projects: Seed JSON + v6 user-added projects
       let allProjects = Array.isArray(pRes) ? [...pRes] : [];
-      const localProjects = localStorage.getItem('wma_ecosystem_projects_v5');
+      const localProjects = localStorage.getItem('wma_ecosystem_projects_v6');
       if (localProjects) {
         try {
           const userProjects = JSON.parse(localProjects);
           if (Array.isArray(userProjects)) {
             userProjects.forEach(up => {
-              const idx = allProjects.findIndex(p => p.id === up.id);
-              if (idx >= 0) {
-                // Keep server seed data (fresh coordinates & live_dashboard_url) overriding old cached local values
-                allProjects[idx] = Object.assign({}, up, allProjects[idx]);
-              } else {
+              if (!up || !up.id) return;
+              if (!allProjects.some(p => p.id === up.id)) {
                 allProjects.push(up);
               }
             });
-            localStorage.setItem('wma_ecosystem_projects_v5', JSON.stringify(allProjects));
           }
         } catch (e) {}
       }
 
       this.projectsData = allProjects.filter(p => p.branch_id === this.branchId);
 
-      // 3. Check dynamic activities from LocalStorage & Cloud
+      // 3. Activities: Seed JSON + v6 user-added activities (deleted === true 제외)
       let allActivities = Array.isArray(aRes) ? [...aRes] : [];
-      const localActivities = localStorage.getItem('wma_ecosystem_activities_v5');
+      const localActivities = localStorage.getItem('wma_ecosystem_activities_v6');
       if (localActivities) {
         try {
           const userActs = JSON.parse(localActivities);
           if (Array.isArray(userActs)) {
             userActs.forEach(ua => {
-              if (!allActivities.some(a => a.id === ua.id)) allActivities.unshift(ua);
+              if (ua && ua.id && !allActivities.some(a => a.id === ua.id)) {
+                allActivities.unshift(ua);
+              }
             });
           }
         } catch (e) {}
       }
 
-      this.activitiesData = allActivities.filter(a => a.branch_id === this.branchId);
+      this.activitiesData = allActivities.filter(a => a && a.branch_id === this.branchId && a.deleted !== true);
 
-      try { this.renderBranchInfo(); } catch(e) { console.warn("renderBranchInfo error:", e); }
-      try { this.renderProjectsList(); } catch(e) { console.warn("renderProjectsList error:", e); }
-      try { this.renderActivitiesList(); } catch(e) { console.warn("renderActivitiesList error:", e); }
-      try { this.initMap(); } catch(e) { console.error("initMap error:", e); }
+      // 4. 작업일지 기반 자동 합산 실행
+      this.recalculateBranchProjectStats();
 
-      // Subscribe to real-time updates from other branches & HQ (BroadcastChannel)
+      try { this.renderBranchInfo(); } catch (e) { console.warn('renderBranchInfo error:', e); }
+      try { this.renderProjectsList(); } catch (e) { console.warn('renderProjectsList error:', e); }
+      try { this.renderActivitiesList(); } catch (e) { console.warn('renderActivitiesList error:', e); }
+      try { this.initMap(); } catch (e) { console.error('initMap error:', e); }
+
+      // Same-browser tab sync
       if (typeof BroadcastChannel !== 'undefined' && !this.bcSubscribed) {
         this.bcSubscribed = true;
         const bc = new BroadcastChannel('wma_ecosystem_national_channel');
         bc.onmessage = () => {
-          console.log(`📡 [BranchMonitor] Real-time sync update received for branch: ${this.branchId}`);
           this.refreshData();
         };
       }
 
-      // Subscribe to Cloud Realtime DB
+      // Sync status pill
       if (window.cloudSync && !this.cloudSubscribed) {
         this.cloudSubscribed = true;
         window.cloudSync.init().then(() => {
           window.cloudSync.subscribeToCloudData(() => {
-            console.log(`☁️ [BranchMonitor] Cloud sync update received for branch: ${this.branchId}`);
             this.refreshData();
           });
         });
@@ -131,23 +216,23 @@ class BranchMonitorApp {
           if (!pill) return;
           if (status === 'connected') {
             pill.className = 'live-status-pill connected';
-            pill.innerHTML = '<span class="live-dot active"></span><span>전국 관제망 실시간 연동</span>';
+            pill.innerHTML = '<span class="live-dot active"></span><span>클라우드 DB 연동 중</span>';
           } else {
             pill.className = 'live-status-pill offline';
-            pill.innerHTML = '<span class="live-dot standby"></span><span>관제망 정상 연동</span>';
+            pill.innerHTML = '<span class="live-dot standby"></span><span>로컬 저장 모드 (이 PC 저장)</span>';
+            pill.title = '로컬 저장 모드(이 PC에만 저장, JSON 백업으로 공유)';
           }
         });
       }
-      // Subscribe to local storage sync event
+
       if (!this.eventSubscribed) {
         this.eventSubscribed = true;
         window.addEventListener('wma_data_synced', () => {
-          console.log(`⚡ [BranchMonitor] Local data synced event received for branch: ${this.branchId}`);
           this.refreshData();
         });
       }
     } catch (err) {
-      console.error("Error loading branch app:", err);
+      console.error('Error loading branch app:', err);
     }
   }
 
@@ -160,17 +245,14 @@ class BranchMonitorApp {
       ]);
       if (pRes && Array.isArray(pRes)) {
         let allProjects = [...pRes];
-        const localProjects = localStorage.getItem('wma_ecosystem_projects_v5');
+        const localProjects = localStorage.getItem('wma_ecosystem_projects_v6');
         if (localProjects) {
           try {
             const userProjects = JSON.parse(localProjects);
             if (Array.isArray(userProjects)) {
               userProjects.forEach(up => {
-                const idx = allProjects.findIndex(p => p.id === up.id);
-                if (idx >= 0) allProjects[idx] = Object.assign({}, up, allProjects[idx]);
-                else allProjects.push(up);
+                if (up && up.id && !allProjects.some(p => p.id === up.id)) allProjects.push(up);
               });
-              localStorage.setItem('wma_ecosystem_projects_v5', JSON.stringify(allProjects));
             }
           } catch (e) {}
         }
@@ -178,26 +260,27 @@ class BranchMonitorApp {
       }
       if (aRes && Array.isArray(aRes)) {
         let allActivities = [...aRes];
-        const localActivities = localStorage.getItem('wma_ecosystem_activities_v5');
+        const localActivities = localStorage.getItem('wma_ecosystem_activities_v6');
         if (localActivities) {
           try {
             const userActs = JSON.parse(localActivities);
             if (Array.isArray(userActs)) {
               userActs.forEach(ua => {
-                if (!allActivities.some(a => a.id === ua.id)) allActivities.unshift(ua);
+                if (ua && ua.id && !allActivities.some(a => a.id === ua.id)) allActivities.unshift(ua);
               });
             }
           } catch (e) {}
         }
-        this.activitiesData = allActivities.filter(a => a.branch_id === this.branchId);
+        this.activitiesData = allActivities.filter(a => a && a.branch_id === this.branchId && a.deleted !== true);
       }
 
+      this.recalculateBranchProjectStats();
       this.renderBranchInfo();
       this.renderProjectsList();
       this.renderActivitiesList();
       this.setupMarkers();
     } catch (e) {
-      console.warn("refreshData error:", e);
+      console.warn('refreshData error:', e);
     }
   }
 
@@ -211,36 +294,42 @@ class BranchMonitorApp {
     const badgeEl = document.getElementById('branch-badge-code');
     if (badgeEl) badgeEl.textContent = b.region_code || 'BRANCH';
 
-    // Populate Info Table
     const tableEl = document.getElementById('branch-info-table');
     if (tableEl) {
       tableEl.innerHTML = `
-        <tr><th>소재지</th><td>${b.address}</td></tr>
-        <tr><th>대표전화</th><td>${b.tel}</td></tr>
-        <tr><th>팩스번호</th><td>${b.fax}</td></tr>
+        <tr><th>소재지</th><td>${b.address || ''}</td></tr>
+        <tr><th>대표전화</th><td>${b.tel || ''}</td></tr>
+        <tr><th>팩스번호</th><td>${b.fax || ''}</td></tr>
         <tr><th>지부장</th><td>${b.leader || '공 석'}</td></tr>
         <tr><th>사무국장</th><td>${b.manager || '공 석'}</td></tr>
       `;
     }
 
-    // Stats
-    const countEl = document.getElementById('stat-active-projects');
-    if (countEl) countEl.textContent = `${this.projectsData.length}건`;
+    // Auto-rolled-up Stats from projectsData (which were rolled up from activitiesData)
+    const ongoingCount = this.projectsData.filter(p => p.status === 'ongoing').length;
+    const completedCount = this.projectsData.filter(p => p.status === 'completed').length;
 
-    const areaEl = document.getElementById('stat-total-area');
-    if (areaEl) {
-      const projectAreaSum = this.projectsData.reduce((acc, p) => acc + (Number(p.total_area_m2) || 0), 0);
-      const activityAreaSum = this.activitiesData.reduce((acc, a) => acc + (Number(a.area_m2) || 0), 0);
-      const totalArea = Math.max(projectAreaSum, activityAreaSum);
-      areaEl.textContent = `${totalArea.toLocaleString()} ㎡`;
+    const countEl = document.getElementById('stat-active-projects');
+    if (countEl) {
+      countEl.textContent = `진행 ${ongoingCount} · 완료 ${completedCount} (총 ${this.projectsData.length}건)`;
     }
 
+    const totalArea = this.projectsData.reduce((acc, p) => acc + (Number(p.total_area_m2) || 0), 0);
+    const totalAreaMissing = this.projectsData.reduce((acc, p) => acc + (Number(p.area_missing_count) || 0), 0);
+    const areaEl = document.getElementById('stat-total-area');
+    if (areaEl) {
+      areaEl.textContent = totalAreaMissing > 0
+        ? `${totalArea.toLocaleString()} ㎡ (미입력 ${totalAreaMissing}건)`
+        : `${totalArea.toLocaleString()} ㎡`;
+    }
+
+    const totalHarvest = this.projectsData.reduce((acc, p) => acc + (Number(p.total_harvest_kg) || 0), 0);
+    const totalWorkers = this.projectsData.reduce((acc, p) => acc + (Number(p.total_workers) || 0), 0);
     const harvestEl = document.getElementById('stat-total-harvest');
     if (harvestEl) {
-      const projectHarvestSum = this.projectsData.reduce((acc, p) => acc + (Number(p.total_harvest_kg) || 0), 0);
-      const activityHarvestSum = this.activitiesData.reduce((acc, a) => acc + (Number(a.harvest_kg) || 0), 0);
-      const totalHarvest = Math.max(projectHarvestSum, activityHarvestSum);
-      harvestEl.textContent = `${totalHarvest.toLocaleString()} kg`;
+      harvestEl.textContent = totalWorkers > 0
+        ? `${totalHarvest.toLocaleString()} kg (연인원 ${totalWorkers}명)`
+        : `${totalHarvest.toLocaleString()} kg`;
     }
   }
 
@@ -254,24 +343,40 @@ class BranchMonitorApp {
           <i class="fa-solid fa-hourglass-half"></i>
           <div class="empty-state-title">등록된 사업 대기 중</div>
           <div class="empty-state-desc">
-            현재 본 지부에 할당된 사업이 없습니다.<br>
-            중앙사무국 총괄 관제 시스템에서 신규 사업이 개설되면 여기에 실시간 연동됩니다.
+            현재 본 지부에 등록된 사업이 없습니다.<br>
+            중앙사무국 총괄 관제 화면에서 사업을 등록하면 이 PC에 반영됩니다.
           </div>
         </div>
       `;
       return;
     }
 
-    container.innerHTML = this.projectsData.map(p => `
-      <div class="branch-proj-card" style="background: rgba(15,23,42,0.7); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s ease;" onclick="window.branchApp.flyToProject('${p.id}')">
-        <div style="font-size: 0.84rem; font-weight: 800; color: #34d399; margin-bottom: 4px;">🌿 ${p.title}</div>
-        <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 2px;">발주처: ${p.client}</div>
-        <div style="font-size: 0.72rem; color: #cbd5e1; margin-bottom: 4px;">위치: ${p.location_name}</div>
-        <div style="font-size: 0.72rem; color: #f59e0b; margin-bottom: 4px;">대상종: ${Array.isArray(p.target_species) ? p.target_species.join(', ') : p.target_species || '교란생물'}</div>
-        <div style="font-size: 0.75rem; font-weight: 700; color: #38bdf8; margin-bottom: 6px;">실적: ${(Number(p.total_area_m2)).toLocaleString()}㎡ / ${(Number(p.total_harvest_kg)).toLocaleString()}kg</div>
-        ${p.live_dashboard_url ? `<a href="${p.live_dashboard_url}" target="_blank" class="btn-tactical primary" style="width: 100%; justify-content: center; font-size: 0.72rem;" onclick="event.stopPropagation();">🚀 3D 드론 정사영상 열기</a>` : ''}
-      </div>
-    `).join('');
+    container.innerHTML = this.projectsData.map(p => {
+      const periodText = p.period_start ? `${p.period_start} ~ ${p.period_end || ''}` : (p.period || '');
+      const statusText = p.status === 'completed' ? '완료' : (p.status === 'ongoing' ? '진행 중' : '대기');
+      const areaMissing = p.area_missing_count > 0 ? ` (면적 미입력 ${p.area_missing_count}건)` : '';
+      const unentered = p.unentered_work_count > 0 ? ` · 미입력 ${p.unentered_work_count}건` : '';
+      const checkTag = p.needs_check
+        ? `<span style="display:inline-block; margin-left:4px; padding:1px 5px; border-radius:4px; background:rgba(245,158,11,0.18); color:#fbbf24; font-size:0.65rem; font-weight:700;">${p.needs_check_label || '확인 필요'}</span>`
+        : '';
+      const spEntries = p.species_totals ? Object.entries(p.species_totals).filter(([, v]) => v > 0) : [];
+      const spLine = spEntries.length > 0
+        ? `<div style="font-size:0.7rem; color:#a7f3d0; margin-bottom:4px;">종별 합계: ${spEntries.map(([k, v]) => `${k} ${v.toLocaleString()}kg`).join(' · ')}</div>`
+        : '';
+
+      return `
+        <div class="branch-proj-card" style="background: rgba(15,23,42,0.7); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s ease;" onclick="window.branchApp.flyToProject('${p.id}')">
+          <div style="font-size: 0.84rem; font-weight: 800; color: #34d399; margin-bottom: 4px;">🌿 ${p.title} ${checkTag}</div>
+          <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 2px;">발주처: ${p.client} · 상태: <b style="color:#38bdf8;">${statusText}</b></div>
+          <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 2px;">기간: ${periodText}</div>
+          <div style="font-size: 0.72rem; color: #cbd5e1; margin-bottom: 4px;">위치: ${p.location_name}</div>
+          <div style="font-size: 0.72rem; color: #f59e0b; margin-bottom: 4px;">대상종: ${Array.isArray(p.target_species) ? p.target_species.join(', ') : p.target_species || '교란생물'}</div>
+          <div style="font-size: 0.74rem; font-weight: 700; color: #38bdf8; margin-bottom: 4px;">실적: ${(Number(p.total_area_m2) || 0).toLocaleString()}㎡${areaMissing} / ${(Number(p.total_harvest_kg) || 0).toLocaleString()}kg · 연인원 ${p.total_workers || 0}명${unentered}</div>
+          ${spLine}
+          ${p.live_dashboard_url ? `<a href="${p.live_dashboard_url}" target="_blank" class="btn-tactical primary" style="width: 100%; justify-content: center; font-size: 0.72rem;" onclick="event.stopPropagation();">🚀 3D 드론 정사영상 열기</a>` : ''}
+        </div>
+      `;
+    }).join('');
   }
 
   renderActivitiesList() {
@@ -287,13 +392,17 @@ class BranchMonitorApp {
       return;
     }
 
-    container.innerHTML = this.activitiesData.slice(0, 5).map(a => `
-      <div style="background: rgba(15,23,42,0.6); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 8px; margin-bottom: 6px;">
-        <div style="font-size: 0.75rem; font-weight: 700; color: #38bdf8;">${a.date || ''} (${a.round || 1}차 작업)</div>
-        <div style="font-size: 0.7rem; color: #cbd5e1; margin-top: 2px;">📍 ${a.location_name || a.project_title || ''}</div>
-        <div style="font-size: 0.7rem; color: #34d399; margin-top: 2px;">수거: ${(Number(a.harvest_kg) || 0).toLocaleString()}kg / ${(Number(a.area_m2) || 0).toLocaleString()}㎡</div>
-      </div>
-    `).join('');
+    container.innerHTML = this.activitiesData.slice(0, 8).map(a => {
+      const areaText = (a.area_m2 !== null && a.area_m2 !== undefined) ? `${Number(a.area_m2).toLocaleString()}㎡` : '면적 미입력';
+      const harvestText = (a.harvest_kg !== null && a.harvest_kg !== undefined) ? `${Number(a.harvest_kg).toLocaleString()}kg` : '미입력';
+      return `
+        <div style="background: rgba(15,23,42,0.6); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 8px; margin-bottom: 6px;">
+          <div style="font-size: 0.75rem; font-weight: 700; color: #38bdf8;">${a.date || ''} (${a.round || 1}차 작업)${a.needs_check ? ' <span style="color:#fbbf24;">[확인 필요]</span>' : ''}</div>
+          <div style="font-size: 0.7rem; color: #cbd5e1; margin-top: 2px;">📍 ${a.location || a.project_title || ''}</div>
+          <div style="font-size: 0.7rem; color: #34d399; margin-top: 2px;">수거: ${harvestText} / ${areaText}</div>
+        </div>
+      `;
+    }).join('');
   }
 
   flyToProject(projId) {
@@ -318,7 +427,6 @@ class BranchMonitorApp {
     const b = this.branchData;
     if (!b) return;
 
-    // Calculate center based on office + projects
     let center = [b.lng, b.lat];
     let initialZoom = 12.0;
 
@@ -402,13 +510,8 @@ class BranchMonitorApp {
       this.map.on('load', onMapReady);
     }
 
-    setTimeout(() => {
-      if (this.map) this.map.resize();
-    }, 300);
-
-    setTimeout(() => {
-      if (this.map) this.map.resize();
-    }, 1000);
+    setTimeout(() => { if (this.map) this.map.resize(); }, 300);
+    setTimeout(() => { if (this.map) this.map.resize(); }, 1000);
 
     window.addEventListener('resize', () => {
       if (this.map) this.map.resize();
@@ -420,13 +523,12 @@ class BranchMonitorApp {
     const b = this.branchData;
     if (!b) return;
 
-    // Clear existing markers
     if (this.markers && this.markers.length) {
       this.markers.forEach(m => m.remove());
     }
     this.markers = [];
 
-    // 1. Add Branch Office Marker (Zero-Drift Vector)
+    // 1. Branch Office Marker (Zero-Drift Vector)
     const branchWrap = document.createElement('div');
     branchWrap.className = 'hq-svg-marker-wrapper';
     branchWrap.style.width = '96px';
@@ -467,7 +569,7 @@ class BranchMonitorApp {
       .addTo(this.map);
     this.markers.push(bMarker);
 
-    // 2. Add Project Markers if any
+    // 2. Project Markers
     this.projectsData.forEach(p => {
       const pWrap = document.createElement('div');
       pWrap.className = 'hq-svg-marker-wrapper';
@@ -504,12 +606,13 @@ class BranchMonitorApp {
         </svg>
       `;
 
+      const areaMissingNote = p.area_missing_count > 0 ? ` (면적 미입력 ${p.area_missing_count}건)` : '';
       const projectPopup = new maplibregl.Popup({ offset: [0, -60], closeButton: false, closeOnClick: false }).setHTML(`
         <div style="color: #0f172a; padding: 6px; font-family: Pretendard, sans-serif; max-width: 240px;">
           <b style="color: #059669; font-size: 0.88rem;">🌿 ${p.title}</b>
           <div style="font-size: 0.74rem; margin-top: 4px; color: #334155;">📍 위치: ${p.location_name}</div>
           <div style="font-size: 0.72rem; color: #d97706; margin-top: 2px;">🎯 대상종: ${Array.isArray(p.target_species) ? p.target_species.join(', ') : p.target_species}</div>
-          <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700; margin-top: 4px;">📊 실적: ${Number(p.total_area_m2).toLocaleString()}㎡ / ${Number(p.total_harvest_kg).toLocaleString()}kg</div>
+          <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700; margin-top: 4px;">📊 실적: ${(Number(p.total_area_m2) || 0).toLocaleString()}㎡${areaMissingNote} / ${(Number(p.total_harvest_kg) || 0).toLocaleString()}kg</div>
           ${p.live_dashboard_url ? `<a href="${p.live_dashboard_url}" target="_blank" style="display: inline-block; margin-top: 6px; padding: 4px 8px; background: #0284c7; color: #fff; font-size: 0.72rem; font-weight: 700; text-decoration: none; border-radius: 4px; width: 100%; text-align: center; box-sizing: border-box;">🚀 3D 드론 정사영상 열기</a>` : ''}
         </div>
       `);
@@ -536,5 +639,3 @@ class BranchMonitorApp {
 }
 
 window.BranchMonitorApp = BranchMonitorApp;
-
-
