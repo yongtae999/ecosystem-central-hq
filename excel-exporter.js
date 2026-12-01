@@ -10,7 +10,7 @@
 class ExcelExporter {
   ensureXlsx() {
     if (typeof XLSX === 'undefined') {
-      alert('엑셀 출력 라이브러리(SheetJS)가 아직 로드되지 않았습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
+      alert('엑셀 모듈을 불러오지 못했습니다.');
       return false;
     }
     return true;
@@ -167,13 +167,14 @@ class ExcelExporter {
       ['사업명', proj.title, ''],
       ['담당 지부', proj.branch_name || '', ''],
       ['발주처', proj.client || '', proj.client_type || ''],
-      ['예산 구분', proj.budget_type || '미입력', ''],
+      ['예산 구분', proj.budget_type || '미입력', proj.budget_type ? '' : '확인 필요'],
       ['사업 기간', ds.formatProjectPeriod(proj), proj.period_progress_pct !== null ? `기간 경과율 ${proj.period_progress_pct}%` : ''],
       ['계약일', proj.contract_date || '미입력', ''],
       ['계약금액(원)', proj.contract_amount || '', proj.contract_tax_exempt ? '부가가치세 면세' : ''],
       ['계약방법', proj.contract_method || '미입력', proj.contract_method_needs_check ? '확인 필요' : ''],
       ['상태', proj.status === 'completed' ? '완료' : (proj.status === 'ongoing' ? '진행 중' : '대기'), ''],
-      ['목표 대상 면적(㎡)', proj.target_area_m2 || '미입력', ''],
+      ['사업대상지 면적(㎡, 참고)', proj.site_area_m2 || '미입력', proj.site_area_m2 ? '진행률·달성도 산출 미반영' : ''],
+      ['제거 목표 면적(㎡)', proj.target_area_m2 || '미입력', ''],
       ['목표 제거량(kg)', proj.target_harvest_kg || '미입력', ''],
       ['동물류 목표 개체수', proj.target_animal_count || '미입력', ''],
       ['목표 대비 실적률(%)', proj.target_progress_pct !== null ? `${proj.target_progress_pct}%` : '목표 미입력', proj.target_progress_basis ? `${proj.target_progress_basis} 기준` : ''],
@@ -289,7 +290,7 @@ class ExcelExporter {
   }
 
   /**
-   * 4. 평가지침 양식 요약 (KEI 기준: 분류군별 달성목표, 실적, 달성도 %)
+   * 4. 평가지침 양식 요약 (KEI 기준: 목표 입력 사업만 달성도 산출, 목표 없는 사업 실적은 별도 행 표시)
    */
   exportEvaluationGuidelineSummary() {
     if (!this.ensureXlsx() || !window.dataStore) return false;
@@ -297,25 +298,38 @@ class ExcelExporter {
     const acts = ds.getActiveActivities();
 
     const taxonOrder = ['식물', '양서류·파충류', '어류', '갑각류', '포유류', '곤충류', '기타'];
-    const taxonStats = {};
+
+    // Project lookup for target checks
+    const projById = {};
+    ds.projects.forEach(p => { projById[p.id] = p; });
+
+    // Track species-level totals and per-taxon split (target-entered vs no-target projects)
+    const spMap = {};
+    const taxonTargetPerf = {};
+    const taxonNoTargetPerf = {};
     taxonOrder.forEach(t => {
-      taxonStats[t] = { targetArea: 0, targetKg: 0, targetCount: 0, actualKg: 0, actualCount: 0, speciesSet: new Set() };
+      taxonTargetPerf[t] = { kg: 0, count: 0, speciesSet: new Set() };
+      taxonNoTargetPerf[t] = { kg: 0, count: 0, speciesSet: new Set() };
     });
 
-    // Species-level rollup
-    const spMap = {};
     acts.forEach(a => {
       if (ds.isActivityUnentered(a)) return;
+      const proj = projById[a.project_id];
+      const hasPlantTarget = Boolean(proj && Number(proj.target_area_m2) > 0);
+      const hasAnimalTarget = Boolean(proj && Number(proj.target_animal_count) > 0);
+
       (a.species_results || []).forEach(sr => {
         if (!sr || !sr.species) return;
         const meta = ds.getSpeciesMeta(sr.species);
-        const taxon = (meta && taxonStats[meta.taxon]) ? meta.taxon : '기타';
+        const taxon = (meta && taxonTargetPerf[meta.taxon]) ? meta.taxon : '기타';
         const kgVal = Number(sr.kg) || 0;
         const cntVal = Number(sr.count) || 0;
 
-        taxonStats[taxon].actualKg += kgVal;
-        taxonStats[taxon].actualCount += cntVal;
-        if (kgVal > 0 || cntVal > 0) taxonStats[taxon].speciesSet.add(sr.species);
+        const bucket = (taxon === '식물' ? (hasPlantTarget ? taxonTargetPerf[taxon] : taxonNoTargetPerf[taxon])
+          : (hasAnimalTarget ? taxonTargetPerf[taxon] : taxonNoTargetPerf[taxon]));
+        bucket.kg += kgVal;
+        bucket.count += cntVal;
+        if (kgVal > 0 || cntVal > 0) bucket.speciesSet.add(sr.species);
 
         if (!spMap[sr.species]) {
           spMap[sr.species] = {
@@ -332,41 +346,105 @@ class ExcelExporter {
       });
     });
 
-    // Sum project targets (plant area / harvest / animal count)
-    let totalPlantTargetArea = 0;
-    let totalPlantConfirmedArea = 0;
-    let totalPlantUnverifiedArea = 0;
-    let totalAnimalTargetCount = 0;
+    // Plant area split: ONLY projects with target_area_m2 > 0 vs projects without target_area_m2
+    let plantTargetSum = 0;
+    let plantTargetConfirmedArea = 0;
+    let plantTargetUnverifiedArea = 0;
+    let plantNoTargetConfirmedArea = 0;
+    let plantNoTargetUnverifiedArea = 0;
+
+    let animalTargetCountSum = 0;
+
     ds.projects.forEach(p => {
-      if (Number(p.target_area_m2) > 0) totalPlantTargetArea += Number(p.target_area_m2);
-      totalPlantConfirmedArea += Number(p.confirmed_area_m2) || 0;
-      totalPlantUnverifiedArea += Number(p.unverified_area_m2) || 0;
-      if (Number(p.target_animal_count) > 0) totalAnimalTargetCount += Number(p.target_animal_count);
+      const confArea = Number(p.confirmed_area_m2) || 0;
+      const unvArea = Number(p.unverified_area_m2) || 0;
+      if (Number(p.target_area_m2) > 0) {
+        plantTargetSum += Number(p.target_area_m2);
+        plantTargetConfirmedArea += confArea;
+        plantTargetUnverifiedArea += unvArea;
+      } else {
+        plantNoTargetConfirmedArea += confArea;
+        plantNoTargetUnverifiedArea += unvArea;
+      }
+
+      if (Number(p.target_animal_count) > 0) {
+        animalTargetCountSum += Number(p.target_animal_count);
+      }
     });
 
     const summaryRows = [
-      ['분류군', '실적 등록 종수', '목표(면적㎡/개체수)', '확인 실적(면적㎡/kg/개체수)', '달성도(%)', '비고']
+      ['분류군 / 구분', '실적 등록 종수', '제거 목표(면적㎡/개체수)', '확인 실적(면적㎡/kg/개체수)', '달성도(%)', '비고']
     ];
 
-    taxonOrder.forEach(t => {
-      const st = taxonStats[t];
-      if (t === '식물') {
-        const pct = totalPlantTargetArea > 0 ? `${Math.round((totalPlantConfirmedArea / totalPlantTargetArea) * 1000) / 10}%` : '목표 미입력';
+    // 1. 식물 (목표 입력 사업 기준)
+    if (plantTargetSum > 0) {
+      const pct = `${Math.round((plantTargetConfirmedArea / plantTargetSum) * 1000) / 10}%`;
+      summaryRows.push([
+        '식물 (목표 입력 사업)',
+        taxonTargetPerf['식물'].speciesSet.size,
+        `${plantTargetSum.toLocaleString()}㎡`,
+        `확인면적 ${plantTargetConfirmedArea.toLocaleString()}㎡ / 수거 ${taxonTargetPerf['식물'].kg.toLocaleString()}kg`,
+        pct,
+        plantTargetUnverifiedArea > 0 ? `확인 필요 면적 ${plantTargetUnverifiedArea.toLocaleString()}㎡ 별도` : ''
+      ]);
+    } else {
+      summaryRows.push([
+        '식물',
+        0,
+        '목표 미입력',
+        '-',
+        '목표 미입력',
+        '제거 목표 면적이 입력된 사업 없음'
+      ]);
+    }
+
+    // 1-b. 식물 - 목표 미입력 사업 실적 (별도 행)
+    if (plantNoTargetConfirmedArea > 0 || plantNoTargetUnverifiedArea > 0 || taxonNoTargetPerf['식물'].kg > 0) {
+      summaryRows.push([
+        '식물 (목표 미입력 사업 실적)',
+        taxonNoTargetPerf['식물'].speciesSet.size,
+        '목표 미입력',
+        `확인면적 ${plantNoTargetConfirmedArea.toLocaleString()}㎡ / 수거 ${taxonNoTargetPerf['식물'].kg.toLocaleString()}kg`,
+        '목표 미입력',
+        plantNoTargetUnverifiedArea > 0 ? `확인 필요 면적 ${plantNoTargetUnverifiedArea.toLocaleString()}㎡ 별도` : ''
+      ]);
+    }
+
+    // 2. 동물류 (각 분류군별: 목표 입력 사업만 달성도 계산, 목표 없는 사업 실적은 별도 행)
+    const animalTaxa = ['양서류·파충류', '어류', '갑각류', '포유류', '곤충류', '기타'];
+    animalTaxa.forEach(t => {
+      const tPerf = taxonTargetPerf[t];
+      const ntPerf = taxonNoTargetPerf[t];
+      const hasTargetPerf = tPerf.kg > 0 || tPerf.count > 0;
+      const hasNoTargetPerf = ntPerf.kg > 0 || ntPerf.count > 0;
+
+      if (animalTargetCountSum > 0 && hasTargetPerf) {
+        const pct = `${Math.round((tPerf.count / animalTargetCountSum) * 1000) / 10}%`;
         summaryRows.push([
-          t,
-          st.speciesSet.size,
-          totalPlantTargetArea > 0 ? `${totalPlantTargetArea.toLocaleString()}㎡` : '미입력',
-          `확인면적 ${totalPlantConfirmedArea.toLocaleString()}㎡ / 수거 ${st.actualKg.toLocaleString()}kg`,
+          `${t} (목표 입력 사업)`,
+          tPerf.speciesSet.size,
+          `${animalTargetCountSum.toLocaleString()}마리`,
+          `${tPerf.kg.toLocaleString()}kg / ${tPerf.count.toLocaleString()}마리`,
           pct,
-          totalPlantUnverifiedArea > 0 ? `확인 필요 면적 ${totalPlantUnverifiedArea.toLocaleString()}㎡ 별도` : ''
+          ''
         ]);
-      } else {
-        const hasPerf = st.actualKg > 0 || st.actualCount > 0;
+      } else if (!hasNoTargetPerf) {
         summaryRows.push([
           t,
-          st.speciesSet.size,
-          totalAnimalTargetCount > 0 && hasPerf ? `${totalAnimalTargetCount.toLocaleString()}마리` : '미입력',
-          hasPerf ? `${st.actualKg.toLocaleString()}kg / ${st.actualCount.toLocaleString()}마리` : '실적 없음',
+          0,
+          '목표 미입력',
+          '실적 없음',
+          '목표 미입력',
+          ''
+        ]);
+      }
+
+      if (hasNoTargetPerf) {
+        summaryRows.push([
+          `${t} (목표 미입력 사업 실적)`,
+          ntPerf.speciesSet.size,
+          '목표 미입력',
+          `${ntPerf.kg.toLocaleString()}kg / ${ntPerf.count.toLocaleString()}마리`,
           '목표 미입력',
           ''
         ]);

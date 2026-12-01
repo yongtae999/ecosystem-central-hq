@@ -287,15 +287,20 @@ class BranchManager {
         lastActRowHtml = `<div class="project-sub-row">🗓 마지막 일지: <span style="color:#94a3b8;">입력 이력 없음</span>${staleBadge}</div>`;
       }
 
-      // Contract info line
+      // Budget & Contract info line
+      const budgetHtml = proj.budget_type
+        ? `예산: <b>${proj.budget_type}</b>`
+        : `예산: <span class="needs-check-badge">확인 필요</span>`;
+      const siteAreaText = proj.site_area_m2 ? ` · 사업대상지(참고) ${Number(proj.site_area_m2).toLocaleString()}㎡` : '';
       let contractLine = '';
       if (proj.contract_amount) {
         const amtText = `${Number(proj.contract_amount).toLocaleString()}원${proj.contract_tax_exempt ? '(면세)' : ''}`;
         const methodText = proj.contract_method
           ? proj.contract_method
           : (proj.contract_method_needs_check ? '<span class="needs-check-badge">계약방법 확인 필요</span>' : '미입력');
-        const targetAreaText = proj.target_area_m2 ? ` · 대상면적 ${Number(proj.target_area_m2).toLocaleString()}㎡` : '';
-        contractLine = `<div class="project-sub-row">📑 계약: <b>${amtText}</b> · ${methodText}${targetAreaText}</div>`;
+        contractLine = `<div class="project-sub-row">📑 ${budgetHtml} · 계약: <b>${amtText}</b> · ${methodText}${siteAreaText}</div>`;
+      } else {
+        contractLine = `<div class="project-sub-row">📑 ${budgetHtml}${siteAreaText}</div>`;
       }
 
       // Drone flights (keep value, show 확인 필요 badge if unverified)

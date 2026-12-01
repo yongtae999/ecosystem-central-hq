@@ -672,6 +672,7 @@ class AdminModalManager {
     document.getElementById('proj-contract-date-input').value = '';
     document.getElementById('proj-contract-amount-input').value = '';
     document.getElementById('proj-contract-method-select').value = '';
+    document.getElementById('proj-site-area-input').value = '';
     document.getElementById('proj-target-area-input').value = '';
     document.getElementById('proj-target-harvest-input').value = '';
     document.getElementById('proj-target-animal-input').value = '';
@@ -727,6 +728,7 @@ class AdminModalManager {
     document.getElementById('proj-contract-date-input').value = project.contract_date || '';
     document.getElementById('proj-contract-amount-input').value = project.contract_amount || '';
     document.getElementById('proj-contract-method-select').value = project.contract_method || '';
+    document.getElementById('proj-site-area-input').value = project.site_area_m2 || '';
     document.getElementById('proj-target-area-input').value = project.target_area_m2 || '';
     document.getElementById('proj-target-harvest-input').value = project.target_harvest_kg || '';
     document.getElementById('proj-target-animal-input').value = project.target_animal_count || '';
@@ -900,6 +902,8 @@ class AdminModalManager {
     const contractAmountRaw = document.getElementById('proj-contract-amount-input').value.trim();
     const contractAmount = contractAmountRaw !== '' ? Number(contractAmountRaw) : null;
     const contractMethod = document.getElementById('proj-contract-method-select').value || '';
+    const siteAreaRaw = document.getElementById('proj-site-area-input').value.trim();
+    const siteArea = siteAreaRaw !== '' ? Number(siteAreaRaw) : null;
     const targetAreaRaw = document.getElementById('proj-target-area-input').value.trim();
     const targetArea = targetAreaRaw !== '' ? Number(targetAreaRaw) : null;
     const targetHarvestRaw = document.getElementById('proj-target-harvest-input').value.trim();
@@ -939,6 +943,8 @@ class AdminModalManager {
       contract_amount: contractAmount,
       contract_method: contractMethod,
       contract_method_needs_check: !contractMethod && Boolean(contractAmount),
+      budget_type_needs_check: !budgetType,
+      site_area_m2: siteArea,
       target_area_m2: targetArea,
       target_harvest_kg: targetHarvest,
       target_animal_count: targetAnimal,

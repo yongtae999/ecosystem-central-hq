@@ -21,8 +21,8 @@
   <!-- Chart.js 4.4 CDN for HQ Real-time Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-  <!-- SheetJS (XLSX) CDN for Browser Excel Report Export -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- SheetJS (XLSX 0.20.3) Local Vendor Bundle -->
+  <script src="vendor/xlsx.full.min.js"></script>
 
   <!-- Firebase 10.8 App & Realtime Database SDK (4단계 추후 연동 시 사용) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -470,9 +470,16 @@
 
         <div class="form-row">
           <div class="form-group flex-1">
-            <label>목표 대상 면적 (㎡)</label>
-            <input type="number" min="0" id="proj-target-area-input" class="form-input" placeholder="예: 67050">
+            <label>사업대상지 면적 (㎡, 참고)</label>
+            <input type="number" min="0" id="proj-site-area-input" class="form-input" placeholder="예: 67050 (진행률 미반영)">
           </div>
+          <div class="form-group flex-1">
+            <label>제거 목표 면적 (㎡)</label>
+            <input type="number" min="0" id="proj-target-area-input" class="form-input" placeholder="목표 면적 입력 시 달성도 산출">
+          </div>
+        </div>
+
+        <div class="form-row">
           <div class="form-group flex-1">
             <label>목표 제거량 (kg)</label>
             <input type="number" min="0" id="proj-target-harvest-input" class="form-input" placeholder="예: 10000">
