@@ -248,6 +248,89 @@ class AdminModalManager {
     this.showToast(`ℹ️ '${id}' 항목을 가져오기 목록에서 제외했습니다 (원본 v5 키는 유지됨).`);
   }
 
+  openImportJsonModal() {
+    const modal = document.getElementById('modal-import-json');
+    if (!modal) return;
+    this.pendingImportAnalysis = null;
+    const fileInp = document.getElementById('import-json-file-input');
+    if (fileInp) fileInp.value = '';
+    const previewBox = document.getElementById('import-json-preview-box');
+    if (previewBox) previewBox.style.display = 'none';
+    const applyBtn = document.getElementById('btn-apply-import-json');
+    if (applyBtn) applyBtn.disabled = true;
+    modal.classList.add('active');
+  }
+
+  handleImportJsonFileSelected(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        const analysis = this.ds.analyzeJsonBackupImport(parsed);
+        this.pendingImportAnalysis = analysis;
+
+        const previewBox = document.getElementById('import-json-preview-box');
+        const summaryEl = document.getElementById('import-json-summary');
+        const listEl = document.getElementById('import-json-conflicts-list');
+        const applyBtn = document.getElementById('btn-apply-import-json');
+
+        if (previewBox) previewBox.style.display = 'block';
+        if (summaryEl) {
+          summaryEl.textContent =
+            `신규 사업 ${analysis.newProjects.length}건 · 신규 작업일지 ${analysis.newActivities.length}건 · 충돌 ${analysis.conflicts.length}건 · 동일(건너뜀) ${analysis.unchangedCount}건`;
+        }
+
+        if (listEl) {
+          if (analysis.conflicts.length === 0) {
+            listEl.innerHTML = `<div style="font-size:0.75rem; color:#34d399; padding:8px; background:rgba(16,185,129,0.08); border-radius:6px;">충돌 항목이 없습니다. 바로 병합 적용할 수 있습니다.</div>`;
+          } else {
+            listEl.innerHTML = analysis.conflicts.map(c => {
+              const key = `${c.type}:${c.id}`;
+              const typeBadge = c.type === 'project' ? '사업' : '작업일지';
+              return `
+                <div class="legacy-item-row">
+                  <div style="flex:1; min-width:0;">
+                    <div style="font-size:0.77rem; font-weight:700; color:#f8fafc;">[${typeBadge}] ${c.label}</div>
+                    <div style="font-size:0.69rem; color:#94a3b8;">
+                      현재 수정일: ${c.existingUpdatedAt} / 파일 수정일: ${c.incomingUpdatedAt}
+                    </div>
+                  </div>
+                  <select class="form-input import-conflict-select" data-conflict-key="${key}" style="width:135px; height:30px; font-size:0.72rem;">
+                    <option value="incoming" ${c.recommended === 'incoming' ? 'selected' : ''}>가져온 파일 적용${c.recommended === 'incoming' ? ' (최신)' : ''}</option>
+                    <option value="existing" ${c.recommended === 'existing' ? 'selected' : ''}>현재 자료 유지${c.recommended === 'existing' ? ' (최신)' : ''}</option>
+                  </select>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+
+        if (applyBtn) {
+          applyBtn.disabled = (analysis.newProjects.length === 0 && analysis.newActivities.length === 0 && analysis.conflicts.length === 0);
+        }
+      } catch (err) {
+        alert('JSON 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  handleApplyImportJson() {
+    if (!this.pendingImportAnalysis) return;
+    const resolutions = {};
+    document.querySelectorAll('#import-json-conflicts-list .import-conflict-select').forEach(sel => {
+      resolutions[sel.dataset.conflictKey] = sel.value;
+    });
+
+    const result = this.ds.applyJsonBackupImport(this.pendingImportAnalysis, resolutions);
+    this.pendingImportAnalysis = null;
+    this.refreshAllUI();
+    this.closeAllModals();
+    this.showToast(
+      `✅ 병합 완료: 신규 사업 +${result.addedProjects}건, 신규 일지 +${result.addedActivities}건, 충돌 반영 ${result.updatedConflicts}건 (유지 ${result.keptConflicts}건)`
+    );
+  }
+
   openExcelModal() {
     const modal = document.getElementById('modal-excel-export');
     if (!modal) return;
@@ -291,6 +374,24 @@ class AdminModalManager {
         this.ds.exportDataJson(yr);
         this.showToast('✅ 전체 사업 및 일지 데이터가 JSON 백업 파일로 다운로드되었습니다.');
       });
+    }
+
+    const btnImportJson = document.getElementById('btn-open-import-json-modal');
+    if (btnImportJson) {
+      btnImportJson.addEventListener('click', () => this.openImportJsonModal());
+    }
+
+    const importFileInput = document.getElementById('import-json-file-input');
+    if (importFileInput) {
+      importFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) this.handleImportJsonFileSelected(file);
+      });
+    }
+
+    const btnApplyImport = document.getElementById('btn-apply-import-json');
+    if (btnApplyImport) {
+      btnApplyImport.addEventListener('click', () => this.handleApplyImportJson());
     }
 
     const btnRollover = document.getElementById('btn-open-rollover-modal');

@@ -208,6 +208,14 @@ function setupMobileNavigation(adminModal, mapCtrl, dataStore) {
       adminModal.showToast('✅ 전체 사업 및 일지 데이터가 JSON 백업 파일로 다운로드되었습니다.');
     });
   }
+
+  const btnImport = document.getElementById('mobile-action-import-json');
+  if (btnImport) {
+    btnImport.addEventListener('click', () => {
+      closeQuickSheet();
+      adminModal.openImportJsonModal();
+    });
+  }
 }
 
 /**

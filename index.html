@@ -106,6 +106,10 @@
         <i class="fa-solid fa-download"></i> <span>데이터 백업</span>
       </button>
 
+      <button id="btn-open-import-json-modal" class="btn-tactical secondary" title="지부 JSON 백업 파일 불러와 중복 없이 병합">
+        <i class="fa-solid fa-file-import"></i> <span>백업 가져오기</span>
+      </button>
+
       <button id="btn-fullscreen" class="btn-tactical secondary icon-only" title="전체화면 전환">
         <i class="fa-solid fa-expand"></i>
       </button>
@@ -342,6 +346,9 @@
         </button>
         <button type="button" id="mobile-action-export-json" class="btn-tactical secondary">
           <i class="fa-solid fa-download"></i> 전체 데이터 JSON 백업
+        </button>
+        <button type="button" id="mobile-action-import-json" class="btn-tactical secondary">
+          <i class="fa-solid fa-file-import"></i> 지부 JSON 백업 병합 가져오기
         </button>
       </div>
     </div>
@@ -865,14 +872,53 @@
     </div>
   </div>
 
+  <!-- ===================================================================
+       MODAL 8: JSON BACKUP MERGE IMPORT (중복 제거·최신 우선·충돌 목록)
+       =================================================================== -->
+  <div class="modal-overlay" id="modal-import-json">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-file-import text-cyan"></i> 지부 JSON 백업 불러오기 (중복 제거 · 병합)
+        </div>
+        <button class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-form" style="padding: 18px 24px;">
+        <div style="font-size: 0.76rem; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px; padding: 10px 12px; background: rgba(15, 23, 42, 0.7); border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.2);">
+          지부 담당자가 내보낸 JSON 백업 파일을 선택하면 현재 본부 자료와 비교해 <b>중복 없이 합칩니다</b>.<br>
+          같은 ID 항목에 차이가 있으면 충돌 목록에 표시되며, 기본값으로 <b>최신 수정일 우선</b>이 선택됩니다.
+        </div>
+
+        <div class="form-group">
+          <label>JSON 백업 파일 선택 (.json)</label>
+          <input type="file" id="import-json-file-input" class="form-input" accept=".json,application/json">
+        </div>
+
+        <div id="import-json-preview-box" style="display: none; margin-top: 10px;">
+          <div id="import-json-summary" style="font-size: 0.78rem; color: #38bdf8; font-weight: 700; margin-bottom: 8px;"></div>
+          <div id="import-json-conflicts-list" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+        </div>
+
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button type="button" class="btn-tactical secondary modal-close-btn">취소</button>
+          <button type="button" id="btn-apply-import-json" class="btn-tactical emerald" disabled>
+            <i class="fa-solid fa-code-merge"></i> 병합 적용
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- App Modules -->
-  <script src="cloud-sync.js?v=20261201_stage2"></script>
-  <script src="data-store.js?v=20261201_stage2"></script>
-  <script src="excel-exporter.js?v=20261201_stage2"></script>
-  <script src="map-controller.js?v=20261201_stage2"></script>
-  <script src="branch-manager.js?v=20261201_stage2"></script>
-  <script src="analytics.js?v=20261201_stage2"></script>
-  <script src="admin-modal.js?v=20261201_stage2"></script>
-  <script src="app.js?v=20261201_stage2"></script>
+  <script src="cloud-sync.js?v=20261201_stage3"></script>
+  <script src="data-store.js?v=20261201_stage3"></script>
+  <script src="excel-exporter.js?v=20261201_stage3"></script>
+  <script src="map-controller.js?v=20261201_stage3"></script>
+  <script src="branch-manager.js?v=20261201_stage3"></script>
+  <script src="analytics.js?v=20261201_stage3"></script>
+  <script src="admin-modal.js?v=20261201_stage3"></script>
+  <script src="app.js?v=20261201_stage3"></script>
 </body>
 </html>
