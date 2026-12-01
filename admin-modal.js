@@ -1,6 +1,5 @@
 /**
- * Admin Modal & Quick Input Module
- * Manages New Project Wizard & Daily Activity Log Modals
+ * Admin Modal & Input Module (Stage 2: KEI 평가지침, 계약정보, species.json, 엑셀 출력 연동)
  */
 
 class AdminModalManager {
@@ -10,16 +9,140 @@ class AdminModalManager {
     this.branchMgr = branchMgr;
     this.analyticsMgr = analyticsMgr;
     this.isPickingLocation = false;
-    this.selectedPhotos = []; // Max 5 compressed WebP photos
+    this.locationPickTarget = 'project'; // 'project' | 'activity'
+    this.selectedPhotos = []; // Max 5 compressed WebP photos with phase ('before'|'during'|'after')
     this.editingProjectId = null;
   }
 
   init() {
+    this.renderProjectSpeciesCheckboxes();
     this.bindButtons();
     this.bindFormEvents();
     this.bindPhotoUploader();
     this.bindYearRollover();
     this.renderLegacyV5Banner();
+  }
+
+  /**
+   * data/species.json 기반으로 사업 모달의 대상종 체크박스 동적 생성
+   * - 분류군 및 구분(고시 교란종 / 기타 제거대상 / 확인 필요) 표시
+   * - 가시대나무는 숨기지 않고 '확인 필요' 배지와 함께 표시
+   */
+  renderProjectSpeciesCheckboxes() {
+    const container = document.getElementById('proj-species-dynamic-container');
+    if (!container) return;
+
+    const list = (this.ds.species || []).filter(s => s.category !== '묶음 기록');
+    if (list.length === 0) {
+      container.innerHTML = '<div style="font-size:0.74rem; color:#94a3b8;">종 목록(data/species.json)을 불러오는 중입니다.</div>';
+      return;
+    }
+
+    const groups = [
+      { title: '🌿 식물 (고시 교란종)', filter: s => s.taxon === '식물' && s.category === '고시 교란종' },
+      { title: '🐟 어류 · 🐢 양서류·파충류 · 🦞 갑각류 · 🦫 포유류 (고시 교란종)', filter: s => s.taxon !== '식물' && s.taxon !== '곤충류' && s.category === '고시 교란종' },
+      { title: '🪲 곤충류 (고시 교란종)', filter: s => s.taxon === '곤충류' && s.category === '고시 교란종' },
+      { title: '📌 기타 제거대상 및 확인 필요', filter: s => s.category === '기타 제거대상' || s.category === '확인 필요' }
+    ];
+
+    container.innerHTML = groups.map((g, gi) => {
+      const items = list.filter(g.filter);
+      if (items.length === 0) return '';
+      return `
+        <div class="species-cat-title" style="${gi > 0 ? 'margin-top:8px;' : ''}">${g.title}</div>
+        <div class="species-checkbox-grid">
+          ${items.map(sp => {
+            let tag = '';
+            if (sp.category === '확인 필요') {
+              tag = ' <span class="needs-check-badge" style="font-size:0.6rem; padding:0 4px;">확인 필요</span>';
+            } else if (sp.category === '기타 제거대상') {
+              tag = ' <span style="font-size:0.6rem; color:#94a3b8;">(기타)</span>';
+            }
+            return `<label><input type="checkbox" name="proj-species" value="${sp.name}"> ${sp.name}${tag}</label>`;
+          }).join('')}
+        </div>
+      `;
+    }).join('');
+  }
+
+  /**
+   * 작업일지 종별 실적 드롭다운 HTML 생성 (묶음 기록 포함)
+   */
+  buildSpeciesSelectOptionsHtml(selectedName = '') {
+    const all = this.ds.species || [];
+    const grouped = [
+      { label: '고시 교란종 (식물)', items: all.filter(s => s.category === '고시 교란종' && s.taxon === '식물') },
+      { label: '고시 교란종 (동물)', items: all.filter(s => s.category === '고시 교란종' && s.taxon !== '식물') },
+      { label: '기타 제거대상', items: all.filter(s => s.category === '기타 제거대상') },
+      { label: '확인 필요', items: all.filter(s => s.category === '확인 필요') },
+      { label: '묶음 기록 (기존 일지)', items: all.filter(s => s.category === '묶음 기록') }
+    ];
+
+    let html = '<option value="">대상종 선택...</option>';
+    grouped.forEach(g => {
+      if (g.items.length === 0) return;
+      html += `<optgroup label="${g.label}">`;
+      g.items.forEach(sp => {
+        const suffix = sp.category === '확인 필요' ? ' [확인 필요]' : (sp.unit_type === '개체수·kg' ? ' (동물)' : '');
+        const sel = sp.name === selectedName ? 'selected' : '';
+        html += `<option value="${sp.name}" data-unit="${sp.unit_type}" ${sel}>${sp.name}${suffix}</option>`;
+      });
+      html += '</optgroup>';
+    });
+    return html;
+  }
+
+  addActivitySpeciesRow(initialSpecies = '', initialKg = '', initialCount = '') {
+    const container = document.getElementById('act-species-rows-container');
+    if (!container) return;
+
+    const row = document.createElement('div');
+    row.className = 'act-species-row';
+    row.innerHTML = `
+      <select class="form-input act-sp-select" style="flex: 1.5; height: 34px; font-size: 0.76rem;">
+        ${this.buildSpeciesSelectOptionsHtml(initialSpecies)}
+      </select>
+      <input type="number" min="0" step="0.1" class="form-input act-sp-kg" style="width: 96px; height: 34px; font-size: 0.76rem;" placeholder="수거량(kg)" value="${initialKg}">
+      <input type="number" min="0" step="1" class="form-input act-sp-count" style="width: 96px; height: 34px; font-size: 0.76rem;" placeholder="개체수(동물)" value="${initialCount}">
+      <button type="button" class="btn-tactical secondary act-sp-remove" style="padding: 4px 8px; height: 34px; color: #f87171;" title="행 삭제">&times;</button>
+    `;
+
+    const selEl = row.querySelector('.act-sp-select');
+    const kgEl = row.querySelector('.act-sp-kg');
+    const cntEl = row.querySelector('.act-sp-count');
+    const rmBtn = row.querySelector('.act-sp-remove');
+
+    const updateAnimalFieldState = () => {
+      const spName = selEl.value;
+      const isAnimal = this.ds.isAnimalSpecies(spName);
+      cntEl.placeholder = isAnimal ? '개체수(마리)*' : '개체수(선택)';
+      cntEl.style.borderColor = isAnimal ? 'rgba(251, 191, 36, 0.55)' : '';
+    };
+
+    selEl.addEventListener('change', () => {
+      updateAnimalFieldState();
+      this.updateActivityHarvestPreview();
+    });
+    kgEl.addEventListener('input', () => this.updateActivityHarvestPreview());
+    rmBtn.addEventListener('click', () => {
+      row.remove();
+      this.updateActivityHarvestPreview();
+    });
+
+    updateAnimalFieldState();
+    container.appendChild(row);
+    this.updateActivityHarvestPreview();
+  }
+
+  updateActivityHarvestPreview() {
+    const previewEl = document.getElementById('act-total-harvest-preview');
+    if (!previewEl) return;
+    let total = 0;
+    document.querySelectorAll('#act-species-rows-container .act-sp-kg').forEach(inp => {
+      const val = parseFloat(inp.value);
+      if (!isNaN(val) && val > 0) total += val;
+    });
+    previewEl.textContent = total.toLocaleString();
   }
 
   renderLegacyV5Banner() {
@@ -125,20 +248,41 @@ class AdminModalManager {
     this.showToast(`ℹ️ '${id}' 항목을 가져오기 목록에서 제외했습니다 (원본 v5 키는 유지됨).`);
   }
 
+  openExcelModal() {
+    const modal = document.getElementById('modal-excel-export');
+    if (!modal) return;
+
+    const projSelect = document.getElementById('excel-project-select');
+    if (projSelect) {
+      projSelect.innerHTML = this.ds.projects.map(p =>
+        `<option value="${p.id}">[${p.branch_name || ''}] ${p.title}</option>`
+      ).join('');
+    }
+
+    const monthSelect = document.getElementById('excel-month-select');
+    if (monthSelect) {
+      const months = Array.from(new Set(
+        this.ds.getActiveActivities()
+          .map(a => (a.date || '').slice(0, 7))
+          .filter(m => /^\d{4}-\d{2}$/.test(m))
+      )).sort();
+      monthSelect.innerHTML = `<option value="all">전체 기간</option>` +
+        months.map(m => `<option value="${m}">${m}</option>`).join('');
+    }
+
+    modal.classList.add('active');
+  }
+
   bindButtons() {
-    // 1. Open New Project Modal
     const btnNewProj = document.getElementById('btn-open-new-project-modal');
-    if (btnNewProj) {
-      btnNewProj.addEventListener('click', () => this.openNewProjectModal());
-    }
+    if (btnNewProj) btnNewProj.addEventListener('click', () => this.openNewProjectModal());
 
-    // 2. Open New Activity Modal
     const btnNewAct = document.getElementById('btn-open-activity-modal');
-    if (btnNewAct) {
-      btnNewAct.addEventListener('click', () => this.openActivityModal());
-    }
+    if (btnNewAct) btnNewAct.addEventListener('click', () => this.openActivityModal());
 
-    // 3. Export Backup JSON
+    const btnExcel = document.getElementById('btn-open-excel-modal');
+    if (btnExcel) btnExcel.addEventListener('click', () => this.openExcelModal());
+
     const btnExport = document.getElementById('btn-export-json');
     if (btnExport) {
       btnExport.addEventListener('click', () => {
@@ -149,7 +293,6 @@ class AdminModalManager {
       });
     }
 
-    // 4. Open Rollover Modal
     const btnRollover = document.getElementById('btn-open-rollover-modal');
     if (btnRollover) {
       btnRollover.addEventListener('click', () => {
@@ -158,7 +301,51 @@ class AdminModalManager {
       });
     }
 
-    // 5. Open Storage / Cloud Sync Status Modal
+    // Excel 4 report buttons
+    const btnExcelMonthly = document.getElementById('btn-excel-monthly');
+    if (btnExcelMonthly) {
+      btnExcelMonthly.addEventListener('click', () => {
+        if (!window.excelExporter) return;
+        const projId = document.getElementById('excel-project-select')?.value;
+        const month = document.getElementById('excel-month-select')?.value || 'all';
+        if (window.excelExporter.exportMonthlyProjectLog(projId, month)) {
+          this.showToast('📊 사업별 월간 작업실적표 엑셀 파일이 다운로드되었습니다.');
+        }
+      });
+    }
+
+    const btnExcelSummary = document.getElementById('btn-excel-project-summary');
+    if (btnExcelSummary) {
+      btnExcelSummary.addEventListener('click', () => {
+        if (!window.excelExporter) return;
+        const projId = document.getElementById('excel-project-select')?.value;
+        if (window.excelExporter.exportProjectResultSummary(projId)) {
+          this.showToast('📊 사업별 결과 요약표 엑셀 파일이 다운로드되었습니다.');
+        }
+      });
+    }
+
+    const btnExcelAnnual = document.getElementById('btn-excel-annual-rollup');
+    if (btnExcelAnnual) {
+      btnExcelAnnual.addEventListener('click', () => {
+        if (!window.excelExporter) return;
+        if (window.excelExporter.exportAnnualBranchRollup()) {
+          this.showToast('📊 지부별·전국 연간 집계표 엑셀 파일이 다운로드되었습니다.');
+        }
+      });
+    }
+
+    const btnExcelEval = document.getElementById('btn-excel-eval-guideline');
+    if (btnExcelEval) {
+      btnExcelEval.addEventListener('click', () => {
+        if (!window.excelExporter) return;
+        if (window.excelExporter.exportEvaluationGuidelineSummary()) {
+          this.showToast('📊 평가지침 양식 요약 엑셀 파일이 다운로드되었습니다.');
+        }
+      });
+    }
+
+    // Storage status modal
     const statusPill = document.getElementById('header-live-sync-pill');
     if (statusPill) {
       statusPill.style.cursor = 'pointer';
@@ -180,13 +367,11 @@ class AdminModalManager {
       });
     }
 
-    // 5b. Open Legacy v5 Review Modal
     const btnOpenLegacyV5 = document.getElementById('btn-open-legacy-v5-modal');
     if (btnOpenLegacyV5) {
       btnOpenLegacyV5.addEventListener('click', () => this.openLegacyV5Modal());
     }
 
-    // 6. Export / Same-PC Sync Button inside Storage Modal
     const btnForceSync = document.getElementById('btn-force-cloud-sync');
     if (btnForceSync) {
       btnForceSync.addEventListener('click', async () => {
@@ -219,7 +404,6 @@ class AdminModalManager {
   }
 
   bindFormEvents() {
-    // 1. Submit New or Edited Project
     const formProj = document.getElementById('form-new-project');
     if (formProj) {
       formProj.addEventListener('submit', (e) => {
@@ -232,7 +416,6 @@ class AdminModalManager {
       });
     }
 
-    // Modal Delete Project Button (inside edit modal)
     const btnDelProj = document.getElementById('btn-delete-project-modal');
     if (btnDelProj) {
       btnDelProj.addEventListener('click', () => {
@@ -242,7 +425,6 @@ class AdminModalManager {
       });
     }
 
-    // 2. Submit New Activity
     const formAct = document.getElementById('form-new-activity');
     if (formAct) {
       formAct.addEventListener('submit', (e) => {
@@ -251,7 +433,6 @@ class AdminModalManager {
       });
     }
 
-    // 3. Activity Modal Branch Change -> Populate Project Dropdown
     const actBranchSelect = document.getElementById('act-branch-select');
     if (actBranchSelect) {
       actBranchSelect.addEventListener('change', () => {
@@ -259,11 +440,29 @@ class AdminModalManager {
       });
     }
 
-    // 4. Map Location Picker Button
-    const btnPickLoc = document.getElementById('btn-pick-map-loc');
-    if (btnPickLoc) {
-      btnPickLoc.addEventListener('click', () => this.startLocationPicker());
+    const actProjSelect = document.getElementById('act-project-select');
+    const actDateInput = document.getElementById('act-date-input');
+    const syncAutoRound = () => {
+      const pid = actProjSelect ? actProjSelect.value : '';
+      const dStr = actDateInput ? actDateInput.value : '';
+      const roundInp = document.getElementById('act-round-input');
+      if (roundInp && pid) {
+        roundInp.value = this.ds.getNextRoundForProject(pid, dStr);
+      }
+    };
+    if (actProjSelect) actProjSelect.addEventListener('change', syncAutoRound);
+    if (actDateInput) actDateInput.addEventListener('change', syncAutoRound);
+
+    const btnAddSpRow = document.getElementById('btn-add-species-row');
+    if (btnAddSpRow) {
+      btnAddSpRow.addEventListener('click', () => this.addActivitySpeciesRow());
     }
+
+    const btnPickLoc = document.getElementById('btn-pick-map-loc');
+    if (btnPickLoc) btnPickLoc.addEventListener('click', () => this.startLocationPicker('project'));
+
+    const btnPickActLoc = document.getElementById('btn-pick-act-map-loc');
+    if (btnPickActLoc) btnPickActLoc.addEventListener('click', () => this.startLocationPicker('activity'));
   }
 
   bindPhotoUploader() {
@@ -272,16 +471,8 @@ class AdminModalManager {
     if (!dropZone || !fileInput) return;
 
     dropZone.addEventListener('click', () => fileInput.click());
-
-    dropZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropZone.classList.add('dragover');
-    });
-
-    dropZone.addEventListener('dragleave', () => {
-      dropZone.classList.remove('dragover');
-    });
-
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
     dropZone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropZone.classList.remove('dragover');
@@ -289,7 +480,6 @@ class AdminModalManager {
         this.handlePhotoFiles(Array.from(e.dataTransfer.files));
       }
     });
-
     fileInput.addEventListener('change', (e) => {
       if (e.target.files && e.target.files.length) {
         this.handlePhotoFiles(Array.from(e.target.files));
@@ -307,12 +497,7 @@ class AdminModalManager {
       return;
     }
 
-    if (validImageFiles.length > remainingSlots) {
-      alert(`대표 사진은 최대 5장까지 가능합니다. 선택하신 사진 중 앞선 ${remainingSlots}장만 추가됩니다.`);
-    }
-
     const filesToProcess = validImageFiles.slice(0, remainingSlots);
-
     for (const file of filesToProcess) {
       try {
         const compressed = await this.compressImage(file, 1200, 0.75);
@@ -320,13 +505,13 @@ class AdminModalManager {
           name: file.name,
           dataUrl: compressed.dataUrl,
           sizeKb: compressed.sizeKb,
-          originalSizeKb: Math.round(file.size / 1024)
+          originalSizeKb: Math.round(file.size / 1024),
+          phase: 'during' // 'before' | 'during' | 'after'
         });
       } catch (err) {
         console.error('Photo compress error:', err);
       }
     }
-
     this.renderPhotoPreviews();
   }
 
@@ -338,28 +523,18 @@ class AdminModalManager {
         img.onload = () => {
           let w = img.width;
           let h = img.height;
-
           if (w > maxDim || h > maxDim) {
-            if (w > h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
           }
-
           const canvas = document.createElement('canvas');
           canvas.width = w;
           canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
           let dataUrl = canvas.toDataURL('image/webp', quality);
           if (!dataUrl.startsWith('data:image/webp')) {
             dataUrl = canvas.toDataURL('image/jpeg', quality);
           }
-
           const sizeKb = Math.round((dataUrl.length * 3) / 4 / 1024);
           resolve({ dataUrl, sizeKb });
         };
@@ -382,9 +557,17 @@ class AdminModalManager {
       card.innerHTML = `
         <img src="${photo.dataUrl}" alt="${photo.name}">
         <span class="photo-preview-badge">${idx === 0 ? '★ 대표' : '#' + (idx + 1)} (${photo.sizeKb}KB)</span>
+        <select class="photo-phase-select" title="사진 구분 (작업 전/중/후)">
+          <option value="before" ${photo.phase === 'before' ? 'selected' : ''}>작업 전</option>
+          <option value="during" ${photo.phase === 'during' ? 'selected' : ''}>작업 중</option>
+          <option value="after" ${photo.phase === 'after' ? 'selected' : ''}>작업 후</option>
+        </select>
         <button type="button" class="photo-remove-btn" title="삭제">&times;</button>
       `;
 
+      card.querySelector('.photo-phase-select').addEventListener('change', (e) => {
+        photo.phase = e.target.value;
+      });
       card.querySelector('.photo-remove-btn').addEventListener('click', (e) => {
         e.stopPropagation();
         this.selectedPhotos.splice(idx, 1);
@@ -414,12 +597,10 @@ class AdminModalManager {
           '3) 회차별 작업일지 및 누적 실적(면적/수거량)이 0으로 초기화됩니다.\n\n' +
           '신규 연도 시즌으로 초기화하시겠습니까?'
         );
-
         if (confirmed) {
           this.ds.resetForNewSeason('2027');
           this.refreshAllUI();
           this.closeAllModals();
-          
           const yearSelect = document.getElementById('year-dropdown-select');
           if (yearSelect) {
             yearSelect.innerHTML = `
@@ -428,13 +609,11 @@ class AdminModalManager {
               <option value="2025">📁 2025년도 (아카이브)</option>
             `;
           }
-
-          this.showToast('🚀 2027년도 신규 시즌이 성공적으로 시작되었습니다! (실적 0 초기화 완료)');
+          this.showToast('🚀 2027년도 신규 시즌이 시작되었습니다.');
         }
       });
     }
 
-    // Year Dropdown Selector
     const yearSelect = document.getElementById('year-dropdown-select');
     if (yearSelect) {
       yearSelect.addEventListener('change', (e) => {
@@ -443,9 +622,9 @@ class AdminModalManager {
           const loaded = this.ds.loadArchivedYear(selYear);
           if (loaded) {
             this.refreshAllUI();
-            this.showToast(`📁 ${selYear}년도 아카이브 데이터를 열람 모드로 불러왔습니다.`);
+            this.showToast(`📁 ${selYear}년도 아카이브 데이터를 불러왔습니다.`);
           } else {
-            this.showToast(`ℹ️ ${selYear}년도 아카이브 데이터가 로드되었습니다.`);
+            this.showToast(`ℹ️ ${selYear}년도 현재 데이터가 표시 중입니다.`);
           }
         } else {
           this.ds.loadInitialData().then(() => {
@@ -462,44 +641,47 @@ class AdminModalManager {
     const modal = document.getElementById('modal-new-project');
     if (!modal) return;
 
-    // Reset Title & Action Button
-    const titleEl = document.getElementById('modal-project-title-text');
-    if (titleEl) {
-      titleEl.innerHTML = '<i class="fa-solid fa-seedling text-cyan"></i> 신규 생태계교란생물 제거사업 등록';
-    }
-    const submitBtn = document.getElementById('btn-submit-project');
-    if (submitBtn) {
-      submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> 신규 사업 개설 완료';
-    }
-    const delBtn = document.getElementById('btn-delete-project-modal');
-    if (delBtn) {
-      delBtn.style.display = 'none';
-    }
+    this.renderProjectSpeciesCheckboxes();
 
-    // Populate Branch Options (Exclude HQ)
+    const titleEl = document.getElementById('modal-project-title-text');
+    if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-seedling text-cyan"></i> 신규 생태계교란생물 제거사업 등록';
+    const submitBtn = document.getElementById('btn-submit-project');
+    if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> 신규 사업 개설 완료';
+    const delBtn = document.getElementById('btn-delete-project-modal');
+    if (delBtn) delBtn.style.display = 'none';
+
     const branchSelect = document.getElementById('proj-branch-select');
     if (branchSelect) {
       const nonHqBranches = this.ds.branches.filter(b => !b.is_hq);
       const curBranch = this.branchMgr.activeBranchId !== 'all' ? this.branchMgr.activeBranchId : 'daejeon-chungnam-sejong';
-      branchSelect.innerHTML = nonHqBranches.map(b => `
-        <option value="${b.id}" ${b.id === curBranch ? 'selected' : ''}>${b.name}</option>
-      `).join('');
+      branchSelect.innerHTML = nonHqBranches.map(b =>
+        `<option value="${b.id}" ${b.id === curBranch ? 'selected' : ''}>${b.name}</option>`
+      ).join('');
     }
 
-    // Reset inputs
+    document.getElementById('proj-status-select').value = 'ongoing';
+    document.getElementById('proj-client-type-select').value = '유역·지방환경청';
+    document.getElementById('proj-budget-type-select').value = '';
     document.getElementById('proj-title-input').value = '';
     document.getElementById('proj-client-input').value = '기후부';
     document.getElementById('proj-loc-name-input').value = '';
     document.getElementById('proj-lat-input').value = '';
     document.getElementById('proj-lng-input').value = '';
-    document.getElementById('proj-period-input').value = '2026.05 ~ 2026.11';
+    document.getElementById('proj-period-start-input').value = '';
+    document.getElementById('proj-period-end-input').value = '';
+    document.getElementById('proj-contract-date-input').value = '';
+    document.getElementById('proj-contract-amount-input').value = '';
+    document.getElementById('proj-contract-method-select').value = '';
+    document.getElementById('proj-site-area-input').value = '';
+    document.getElementById('proj-target-area-input').value = '';
+    document.getElementById('proj-target-harvest-input').value = '';
+    document.getElementById('proj-target-animal-input').value = '';
     document.getElementById('proj-drone-url-input').value = '';
     const customInput = document.getElementById('proj-custom-species-input');
     if (customInput) customInput.value = '';
 
-    // Check defaults
     document.querySelectorAll('input[name="proj-species"]').forEach(cb => {
-      cb.checked = ['가시박', '단풍잎돼지풀', '환삼덩굴'].includes(cb.value);
+      cb.checked = ['가시박', '환삼덩굴'].includes(cb.value);
     });
 
     modal.classList.add('active');
@@ -516,39 +698,42 @@ class AdminModalManager {
     const modal = document.getElementById('modal-new-project');
     if (!modal) return;
 
-    // Update Title & Action Button
-    const titleEl = document.getElementById('modal-project-title-text');
-    if (titleEl) {
-      titleEl.innerHTML = `<i class="fa-solid fa-pen-to-square text-cyan"></i> 사업 정보 수정 (${project.title})`;
-    }
-    const submitBtn = document.getElementById('btn-submit-project');
-    if (submitBtn) {
-      submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> 사업 정보 수정 저장';
-    }
-    const delBtn = document.getElementById('btn-delete-project-modal');
-    if (delBtn) {
-      delBtn.style.display = 'inline-flex';
-    }
+    this.renderProjectSpeciesCheckboxes();
 
-    // Populate Branch Options
+    const titleEl = document.getElementById('modal-project-title-text');
+    if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-pen-to-square text-cyan"></i> 사업 정보 수정 (${project.title})`;
+    const submitBtn = document.getElementById('btn-submit-project');
+    if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> 사업 정보 수정 저장';
+    const delBtn = document.getElementById('btn-delete-project-modal');
+    if (delBtn) delBtn.style.display = 'inline-flex';
+
     const branchSelect = document.getElementById('proj-branch-select');
     if (branchSelect) {
       const nonHqBranches = this.ds.branches.filter(b => !b.is_hq);
-      branchSelect.innerHTML = nonHqBranches.map(b => `
-        <option value="${b.id}" ${b.id === project.branch_id ? 'selected' : ''}>${b.name}</option>
-      `).join('');
+      branchSelect.innerHTML = nonHqBranches.map(b =>
+        `<option value="${b.id}" ${b.id === project.branch_id ? 'selected' : ''}>${b.name}</option>`
+      ).join('');
     }
 
-    // Fill inputs
+    document.getElementById('proj-status-select').value = project.status || 'ongoing';
+    document.getElementById('proj-client-type-select').value = project.client_type || '';
+    document.getElementById('proj-budget-type-select').value = project.budget_type || '';
     document.getElementById('proj-title-input').value = project.title || '';
     document.getElementById('proj-client-input').value = project.client || '기후부';
     document.getElementById('proj-loc-name-input').value = project.location_name || '';
     document.getElementById('proj-lat-input').value = project.lat !== undefined ? project.lat : '';
     document.getElementById('proj-lng-input').value = project.lng !== undefined ? project.lng : '';
-    document.getElementById('proj-period-input').value = project.period || '2026.05 ~ 2026.11';
+    document.getElementById('proj-period-start-input').value = /^\d{4}-\d{2}-\d{2}$/.test(project.period_start || '') ? project.period_start : '';
+    document.getElementById('proj-period-end-input').value = /^\d{4}-\d{2}-\d{2}$/.test(project.period_end || '') ? project.period_end : '';
+    document.getElementById('proj-contract-date-input').value = project.contract_date || '';
+    document.getElementById('proj-contract-amount-input').value = project.contract_amount || '';
+    document.getElementById('proj-contract-method-select').value = project.contract_method || '';
+    document.getElementById('proj-site-area-input').value = project.site_area_m2 || '';
+    document.getElementById('proj-target-area-input').value = project.target_area_m2 || '';
+    document.getElementById('proj-target-harvest-input').value = project.target_harvest_kg || '';
+    document.getElementById('proj-target-animal-input').value = project.target_animal_count || '';
     document.getElementById('proj-drone-url-input').value = project.live_dashboard_url || '';
 
-    // Check species
     const targetSpecies = project.target_species || [];
     const knownSpecies = [];
     document.querySelectorAll('input[name="proj-species"]').forEach(cb => {
@@ -556,12 +741,9 @@ class AdminModalManager {
       cb.checked = targetSpecies.includes(cb.value);
     });
 
-    // Custom species
     const customList = targetSpecies.filter(s => !knownSpecies.includes(s));
     const customInput = document.getElementById('proj-custom-species-input');
-    if (customInput) {
-      customInput.value = customList.join(', ');
-    }
+    if (customInput) customInput.value = customList.join(', ');
 
     modal.classList.add('active');
   }
@@ -571,14 +753,13 @@ class AdminModalManager {
     if (!proj) return;
 
     const confirmed = confirm(
-      `⚠️ [사업 삭제 확인]\n\n'${proj.title}' (${proj.branch_name}) 사업을 완전히 삭제하시겠습니까?\n\n- 이 작업은 취소할 수 없으며, 전국 관제망에서 실시간 삭제됩니다.\n- 관련 작업 통계가 자동으로 재집계됩니다.`
+      `⚠️ [사업 삭제 확인]\n\n'${proj.title}' (${proj.branch_name}) 사업을 삭제하시겠습니까?\n- 관련 통계가 자동으로 재집계됩니다.`
     );
-
     if (confirmed) {
       this.ds.deleteProject(projectId);
       this.refreshAllUI();
       this.closeAllModals();
-      this.showToast(`🗑️ [${proj.title}] 사업이 성공적으로 삭제되었습니다.`);
+      this.showToast(`🗑️ [${proj.title}] 사업이 삭제되었습니다.`);
     }
   }
 
@@ -589,22 +770,39 @@ class AdminModalManager {
     this.selectedPhotos = [];
     this.renderPhotoPreviews();
 
-    // Populate Branch Options
     const branchSelect = document.getElementById('act-branch-select');
     if (branchSelect) {
+      const nonHq = this.ds.branches.filter(b => !b.is_hq);
       branchSelect.innerHTML = `
         <option value="" disabled selected>지부를 선택하세요</option>
-        ${this.ds.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
+        ${nonHq.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
       `;
     }
 
-    // Set today date
     const dateInput = document.getElementById('act-date-input');
-    if (dateInput) {
-      dateInput.value = new Date().toISOString().slice(0, 10);
+    if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+
+    document.getElementById('act-round-input').value = '';
+    document.getElementById('act-type-input').value = '';
+    document.getElementById('act-start-time-input').value = '';
+    document.getElementById('act-end-time-input').value = '';
+    document.getElementById('act-work-hours-input').value = '';
+    document.getElementById('act-worker-input').value = '';
+    document.getElementById('act-area-input').value = '';
+    document.getElementById('act-source-input').value = '';
+    document.getElementById('act-lat-input').value = '';
+    document.getElementById('act-lng-input').value = '';
+    document.getElementById('act-safety-checked').checked = false;
+    document.getElementById('act-bycatch-occurred').checked = false;
+    document.getElementById('act-bycatch-action').value = '';
+    document.getElementById('act-summary-input').value = '';
+
+    const rowsContainer = document.getElementById('act-species-rows-container');
+    if (rowsContainer) {
+      rowsContainer.innerHTML = '';
+      this.addActivitySpeciesRow();
     }
 
-    // Reset project options
     const projSelect = document.getElementById('act-project-select');
     if (projSelect) {
       projSelect.innerHTML = `<option value="">지부를 먼저 선택해 주세요</option>`;
@@ -619,13 +817,16 @@ class AdminModalManager {
 
     const branchProjects = this.ds.projects.filter(p => p.branch_id === branchId);
     if (branchProjects.length === 0) {
-      projSelect.innerHTML = `<option value="">등록된 사업이 없습니다 (지부 공통 일지로 등록)</option>`;
+      projSelect.innerHTML = `<option value="">등록된 사업이 없습니다 (지부 공통 일지)</option>`;
       return;
     }
 
-    projSelect.innerHTML = branchProjects.map(p => `
-      <option value="${p.id}">${p.title}</option>
-    `).join('');
+    projSelect.innerHTML = branchProjects.map(p => `<option value="${p.id}">${p.title}</option>`).join('');
+    const dateVal = document.getElementById('act-date-input')?.value || '';
+    const roundInp = document.getElementById('act-round-input');
+    if (roundInp && branchProjects[0]) {
+      roundInp.value = this.ds.getNextRoundForProject(branchProjects[0].id, dateVal);
+    }
   }
 
   closeAllModals() {
@@ -634,28 +835,37 @@ class AdminModalManager {
     this.editingProjectId = null;
   }
 
-  startLocationPicker() {
-    this.closeAllModals();
+  startLocationPicker(target = 'project') {
+    this.locationPickTarget = target;
+    const savedEditingId = this.editingProjectId;
+    document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+    this.editingProjectId = savedEditingId;
     this.isPickingLocation = true;
-    this.showToast('📍 지도 위에서 사업 대상지 위치를 마우스로 클릭해 주세요.');
+    this.showToast('📍 지도 위에서 위치를 클릭해 주세요 (십진수 위도·경도 자동 입력).');
 
     const map = this.mapCtrl.map;
     const clickHandler = (e) => {
       if (!this.isPickingLocation) return;
       const { lng, lat } = e.lngLat;
-      
-      const latInput = document.getElementById('proj-lat-input');
-      const lngInput = document.getElementById('proj-lng-input');
-      if (latInput) latInput.value = lat.toFixed(6);
-      if (lngInput) lngInput.value = lng.toFixed(6);
 
-      this.isPickingLocation = false;
-      map.off('click', clickHandler);
-
-      if (this.editingProjectId) {
-        this.openEditProjectModal(this.editingProjectId);
+      if (this.locationPickTarget === 'activity') {
+        const latInput = document.getElementById('act-lat-input');
+        const lngInput = document.getElementById('act-lng-input');
+        if (latInput) latInput.value = lat.toFixed(6);
+        if (lngInput) lngInput.value = lng.toFixed(6);
+        this.isPickingLocation = false;
+        map.off('click', clickHandler);
+        const modal = document.getElementById('modal-new-activity');
+        if (modal) modal.classList.add('active');
       } else {
-        this.openNewProjectModal();
+        const latInput = document.getElementById('proj-lat-input');
+        const lngInput = document.getElementById('proj-lng-input');
+        if (latInput) latInput.value = lat.toFixed(6);
+        if (lngInput) lngInput.value = lng.toFixed(6);
+        this.isPickingLocation = false;
+        map.off('click', clickHandler);
+        const modal = document.getElementById('modal-new-project');
+        if (modal) modal.classList.add('active');
       }
       this.showToast(`✅ 좌표 설정 완료: ${lat.toFixed(6)}° N, ${lng.toFixed(6)}° E`);
     };
@@ -663,65 +873,104 @@ class AdminModalManager {
     map.once('click', clickHandler);
   }
 
-  handleCreateProject() {
+  readProjectFormValues(existing = null) {
     const branchId = document.getElementById('proj-branch-select').value;
     const branch = this.ds.branches.find(b => b.id === branchId);
     const title = document.getElementById('proj-title-input').value.trim();
     const client = document.getElementById('proj-client-input').value.trim();
+    const clientType = document.getElementById('proj-client-type-select').value;
+    const budgetType = document.getElementById('proj-budget-type-select').value;
+    const status = document.getElementById('proj-status-select').value || 'ongoing';
     const locName = document.getElementById('proj-loc-name-input').value.trim();
-    const lat = parseFloat(document.getElementById('proj-lat-input').value) || branch.lat;
-    const lng = parseFloat(document.getElementById('proj-lng-input').value) || branch.lng;
-    const period = document.getElementById('proj-period-input').value.trim() || '2026.05 ~ 2026.11';
+    const latRaw = document.getElementById('proj-lat-input').value.trim();
+    const lngRaw = document.getElementById('proj-lng-input').value.trim();
+    const lat = latRaw !== '' ? parseFloat(latRaw) : (existing ? existing.lat : (branch ? branch.lat : null));
+    const lng = lngRaw !== '' ? parseFloat(lngRaw) : (existing ? existing.lng : (branch ? branch.lng : null));
+
+    if (latRaw !== '' && (isNaN(lat) || lat < 33 || lat > 39)) {
+      alert('위도는 33 ~ 39 범위의 십진수여야 합니다.');
+      return null;
+    }
+    if (lngRaw !== '' && (isNaN(lng) || lng < 124 || lng > 132)) {
+      alert('경도는 124 ~ 132 범위의 십진수여야 합니다.');
+      return null;
+    }
+
+    const periodStart = document.getElementById('proj-period-start-input').value || (existing ? existing.period_start : '');
+    const periodEnd = document.getElementById('proj-period-end-input').value || (existing ? existing.period_end : '');
+    const contractDate = document.getElementById('proj-contract-date-input').value || '';
+    const contractAmountRaw = document.getElementById('proj-contract-amount-input').value.trim();
+    const contractAmount = contractAmountRaw !== '' ? Number(contractAmountRaw) : null;
+    const contractMethod = document.getElementById('proj-contract-method-select').value || '';
+    const siteAreaRaw = document.getElementById('proj-site-area-input').value.trim();
+    const siteArea = siteAreaRaw !== '' ? Number(siteAreaRaw) : null;
+    const targetAreaRaw = document.getElementById('proj-target-area-input').value.trim();
+    const targetArea = targetAreaRaw !== '' ? Number(targetAreaRaw) : null;
+    const targetHarvestRaw = document.getElementById('proj-target-harvest-input').value.trim();
+    const targetHarvest = targetHarvestRaw !== '' ? Number(targetHarvestRaw) : null;
+    const targetAnimalRaw = document.getElementById('proj-target-animal-input').value.trim();
+    const targetAnimal = targetAnimalRaw !== '' ? Number(targetAnimalRaw) : null;
     const droneUrl = document.getElementById('proj-drone-url-input').value.trim();
 
-    // Checked species
     const species = [];
-    document.querySelectorAll('input[name="proj-species"]:checked').forEach(cb => {
-      species.push(cb.value);
-    });
-
-    // Custom species input
+    document.querySelectorAll('input[name="proj-species"]:checked').forEach(cb => species.push(cb.value));
     const customSpeciesInput = document.getElementById('proj-custom-species-input');
     if (customSpeciesInput && customSpeciesInput.value.trim()) {
-      const customs = customSpeciesInput.value.split(',').map(s => s.trim()).filter(s => s);
-      species.push(...customs);
+      species.push(...customSpeciesInput.value.split(',').map(s => s.trim()).filter(Boolean));
     }
 
     if (!title) {
       alert('사업명을 입력해 주세요.');
-      return;
+      return null;
     }
 
-    const periodParts = period.split('~').map(s => s.trim().replace(/\./g, '-'));
-    const newProject = {
+    return {
       branch_id: branchId,
-      branch_name: branch.name,
-      title: title,
+      branch_name: branch ? branch.name : (existing ? existing.branch_name : ''),
+      title,
       client: client || '기후부',
-      organizer: `(사)야생생물관리협회 ${branch.short_name}`,
-      status: 'ongoing',
-      status_label: '',
+      client_type: clientType,
+      budget_type: budgetType,
+      organizer: `(사)야생생물관리협회 ${branch ? branch.short_name : ''}`,
+      status,
       target_species: species.length ? species : ['가시박'],
-      location_name: locName || `${branch.short_name} 관할 구역`,
-      lat: lat,
-      lng: lng,
-      zoom: 16.0,
-      period_start: periodParts[0] || '',
-      period_end: periodParts[1] || '',
-      drone_flights: 0,
-      live_dashboard_url: droneUrl || '',
-      features: ['정기 현장 작업일지 연동', '실적 자동 합산'],
-      desc: `${branch.name} 주관 ${title} 현장 방제 및 관제 사업`
+      location_name: locName || (existing ? existing.location_name : `${branch ? branch.short_name : ''} 관할 구역`),
+      lat,
+      lng,
+      period_start: periodStart,
+      period_end: periodEnd,
+      contract_date: contractDate,
+      contract_amount: contractAmount,
+      contract_method: contractMethod,
+      contract_method_needs_check: !contractMethod && Boolean(contractAmount),
+      budget_type_needs_check: !budgetType,
+      site_area_m2: siteArea,
+      target_area_m2: targetArea,
+      target_harvest_kg: targetHarvest,
+      target_animal_count: targetAnimal,
+      live_dashboard_url: droneUrl || ''
     };
+  }
+
+  handleCreateProject() {
+    const vals = this.readProjectFormValues(null);
+    if (!vals) return;
+
+    const newProject = Object.assign({
+      zoom: 16.0,
+      status_label: '',
+      drone_flights: 0,
+      features: ['정기 현장 작업일지 연동', '실적 자동 합산'],
+      desc: `${vals.branch_name} 주관 ${vals.title}`
+    }, vals);
 
     this.ds.addProject(newProject);
     this.refreshAllUI();
     this.closeAllModals();
 
-    // Automatically switch branch filter to new project's branch
     this.branchMgr.setBranchFilter(newProject.branch_id);
     this.mapCtrl.flyToProject(newProject.id);
-    this.showToast(`🎉 [${newProject.title}] 사업이 성공적으로 등록되었습니다!`);
+    this.showToast(`🎉 [${newProject.title}] 사업이 등록되었습니다.`);
   }
 
   handleUpdateProject() {
@@ -729,58 +978,17 @@ class AdminModalManager {
     const existing = this.ds.projects.find(p => p.id === this.editingProjectId);
     if (!existing) return;
 
-    const branchId = document.getElementById('proj-branch-select').value;
-    const branch = this.ds.branches.find(b => b.id === branchId);
-    const title = document.getElementById('proj-title-input').value.trim();
-    const client = document.getElementById('proj-client-input').value.trim();
-    const locName = document.getElementById('proj-loc-name-input').value.trim();
-    const lat = parseFloat(document.getElementById('proj-lat-input').value) || (branch ? branch.lat : existing.lat);
-    const lng = parseFloat(document.getElementById('proj-lng-input').value) || (branch ? branch.lng : existing.lng);
-    const period = document.getElementById('proj-period-input').value.trim() || '2026.05 ~ 2026.11';
-    const droneUrl = document.getElementById('proj-drone-url-input').value.trim();
+    const vals = this.readProjectFormValues(existing);
+    if (!vals) return;
 
-    // Checked species
-    const species = [];
-    document.querySelectorAll('input[name="proj-species"]:checked').forEach(cb => {
-      species.push(cb.value);
-    });
-
-    // Custom species input
-    const customSpeciesInput = document.getElementById('proj-custom-species-input');
-    if (customSpeciesInput && customSpeciesInput.value.trim()) {
-      const customs = customSpeciesInput.value.split(',').map(s => s.trim()).filter(s => s);
-      species.push(...customs);
-    }
-
-    if (!title) {
-      alert('사업명을 입력해 주세요.');
-      return;
-    }
-
-    const periodParts = period.split('~').map(s => s.trim().replace(/\./g, '-'));
-    const updatedProject = Object.assign({}, existing, {
-      branch_id: branchId,
-      branch_name: branch ? branch.name : existing.branch_name,
-      title: title,
-      client: client || '기후부',
-      organizer: `(사)야생생물관리협회 ${branch ? branch.short_name : ''}`,
-      target_species: species.length ? species : ['가시박'],
-      location_name: locName || existing.location_name,
-      lat: lat,
-      lng: lng,
-      period_start: periodParts[0] || existing.period_start || '',
-      period_end: periodParts[1] || existing.period_end || '',
-      live_dashboard_url: droneUrl || '',
-      desc: `${branch ? branch.name : ''} 주관 ${title} 현장 방제 및 관제 사업`
-    });
-
+    const updatedProject = Object.assign({}, existing, vals);
     this.ds.updateProject(updatedProject);
     this.refreshAllUI();
     this.closeAllModals();
 
     this.branchMgr.setBranchFilter(updatedProject.branch_id);
     this.mapCtrl.flyToProject(updatedProject.id);
-    this.showToast(`✨ [${updatedProject.title}] 사업 정보가 성공적으로 수정되었습니다!`);
+    this.showToast(`✨ [${updatedProject.title}] 사업 정보가 수정되었습니다.`);
   }
 
   handleCreateActivity() {
@@ -790,75 +998,109 @@ class AdminModalManager {
     const proj = this.ds.projects.find(p => p.id === projId);
 
     const date = document.getElementById('act-date-input').value;
-    const workType = document.getElementById('act-type-input').value.trim() || '물리적 굴취 및 예초';
-    const workers = parseInt(document.getElementById('act-worker-input').value, 10) || 0;
-    const area = parseFloat(document.getElementById('act-area-input').value) || 0;
-    const harvest = parseFloat(document.getElementById('act-harvest-input').value) || 0;
+    const roundRaw = document.getElementById('act-round-input').value.trim();
+    const round = roundRaw ? parseInt(roundRaw, 10) : this.ds.getNextRoundForProject(projId, date);
+    const workType = document.getElementById('act-type-input').value.trim() || '현장 방제작업';
+    const startTime = document.getElementById('act-start-time-input').value || '';
+    const endTime = document.getElementById('act-end-time-input').value || '';
+    const workHoursRaw = document.getElementById('act-work-hours-input').value.trim();
+    const workHours = workHoursRaw !== '' ? parseFloat(workHoursRaw) : null;
+    const workers = parseInt(document.getElementById('act-worker-input').value, 10);
+    const areaRaw = document.getElementById('act-area-input').value.trim();
+    const areaVal = areaRaw !== '' ? parseFloat(areaRaw) : null;
+    const source = document.getElementById('act-source-input').value.trim() || '현장 직접 입력';
+    const latRaw = document.getElementById('act-lat-input').value.trim();
+    const lngRaw = document.getElementById('act-lng-input').value.trim();
+    const latVal = latRaw !== '' ? parseFloat(latRaw) : null;
+    const lngVal = lngRaw !== '' ? parseFloat(lngRaw) : null;
+    const safetyChecked = document.getElementById('act-safety-checked').checked;
+    const bycatchOccurred = document.getElementById('act-bycatch-occurred').checked;
+    const bycatchAction = document.getElementById('act-bycatch-action').value.trim();
     const summary = document.getElementById('act-summary-input').value.trim();
 
-    if (!branchId) {
-      alert('지부를 선택해 주세요.');
-      return;
-    }
+    // Collect species_results rows
+    const speciesResults = [];
+    document.querySelectorAll('#act-species-rows-container .act-species-row').forEach(row => {
+      const spName = row.querySelector('.act-sp-select')?.value || '';
+      const kgRaw = row.querySelector('.act-sp-kg')?.value.trim() || '';
+      const cntRaw = row.querySelector('.act-sp-count')?.value.trim() || '';
+      if (spName) {
+        speciesResults.push({
+          species: spName,
+          kg: kgRaw !== '' ? parseFloat(kgRaw) : 0,
+          count: cntRaw !== '' ? parseInt(cntRaw, 10) : null
+        });
+      }
+    });
 
-    const projActsCount = this.ds.getActiveActivities().filter(a => a.project_id === projId).length;
-    const defaultSpeciesLabel = (proj && Array.isArray(proj.target_species) && proj.target_species.length > 0)
-      ? proj.target_species.join('·')
-      : '기타 교란종';
-    const areaInputRaw = document.getElementById('act-area-input').value.trim();
-    const areaVal = areaInputRaw === '' ? null : parseFloat(areaInputRaw);
+    const harvestSum = speciesResults.reduce((acc, r) => acc + (Number(r.kg) || 0), 0);
 
-    const newActivity = {
+    const draft = {
       branch_id: branchId,
       branch_name: branch ? branch.name : '지부',
       project_id: projId,
       project_title: proj ? proj.title : '생태계교란생물 제거사업',
-      round: projActsCount + 1,
-      date: date,
-      start_time: '',
-      end_time: '',
-      work_hours: null,
+      round,
+      date,
+      start_time: startTime,
+      end_time: endTime,
+      work_hours: workHours,
       work_type: workType,
       worker_count: workers,
       area_m2: areaVal,
-      species_results: harvest > 0 ? [{ species: defaultSpeciesLabel, kg: harvest, count: null }] : [],
-      harvest_kg: harvest,
+      species_results: speciesResults,
+      harvest_kg: harvestSum,
+      lat: latVal,
+      lng: lngVal,
+      safety_checked: safetyChecked,
+      bycatch_occurred: bycatchOccurred,
+      bycatch_action: bycatchAction,
       location: proj ? proj.location_name : `${branch ? branch.short_name : ''} 관할 사업구역`,
-      summary: summary || `${workType} 작업 완료 (인원 ${workers}명 투입${areaVal !== null ? `, 면적 ${areaVal.toLocaleString()}㎡` : ''})`,
-      note: '',
-      source: '현장 직접 입력',
+      summary: summary || `${round}차 ${workType} 완료 (인원 ${workers}명${areaVal !== null ? `, 면적 ${areaVal.toLocaleString()}㎡` : ''}, 수거 ${harvestSum.toLocaleString()}kg)`,
+      note: bycatchOccurred && bycatchAction ? `혼획 조치: ${bycatchAction}` : '',
+      source,
       needs_check: false,
       deleted: false,
       photos_count: this.selectedPhotos.length,
-      photos: this.selectedPhotos.map(p => ({ name: p.name, dataUrl: p.dataUrl, sizeKb: p.sizeKb })),
+      photos: this.selectedPhotos.map(p => ({
+        name: p.name,
+        dataUrl: p.dataUrl,
+        sizeKb: p.sizeKb,
+        phase: p.phase || 'during'
+      })),
       status: '완료'
     };
 
-    this.ds.addActivity(newActivity);
+    const validation = this.ds.validateActivityInput(draft, proj);
+    if (!validation.valid) {
+      alert('입력값을 확인해 주세요:\n- ' + validation.errors.join('\n- '));
+      return;
+    }
+    if (validation.warnings.length > 0) {
+      const ok = confirm('⚠️ 사업기간 확인:\n- ' + validation.warnings.join('\n- ') + '\n\n그래도 등록하시겠습니까?');
+      if (!ok) return;
+    }
+
+    this.ds.addActivity(draft);
     this.refreshAllUI();
     this.closeAllModals();
 
     const photoMsg = this.selectedPhotos.length > 0 ? ` 및 사진 ${this.selectedPhotos.length}장` : '';
     const areaMsg = areaVal !== null ? `+${areaVal.toLocaleString()}㎡, ` : '';
-    this.showToast(`📋 [${newActivity.project_title}] 작업일지${photoMsg}가 등록되어 자동 합산되었습니다 (${areaMsg}+${harvest}kg)`);
+    this.showToast(`📋 [${draft.project_title}] ${round}차 작업일지${photoMsg} 등록 완료 (${areaMsg}+${harvestSum.toLocaleString()}kg)`);
   }
 
   refreshAllUI() {
-    // 1. Refresh Map Markers
     this.mapCtrl.branches = this.ds.branches;
     this.mapCtrl.projects = this.ds.projects;
     this.mapCtrl.renderMarkers();
 
-    // 2. Refresh Left Sidebar Cards
     this.branchMgr.branches = this.ds.branches;
     this.branchMgr.projects = this.ds.projects;
     this.branchMgr.renderBranchCards();
     this.branchMgr.renderBranchProjects();
 
-    // 3. Refresh Right Analytics & Feeds
     this.analyticsMgr.init(this.ds.branches, this.ds.projects, this.ds.getActiveActivities());
-
-    // 4. Refresh Legacy v5 Banner
     this.renderLegacyV5Banner();
   }
 

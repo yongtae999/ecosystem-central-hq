@@ -9,6 +9,7 @@ class DataStore {
     this.branches = [];
     this.projects = [];
     this.activities = [];
+    this.species = [];
 
     // v6: 정정된 data/*.json 기준 신규 스토리지 키
     this.STORAGE_KEY_PROJECTS = 'wma_ecosystem_projects_v6';
@@ -20,6 +21,101 @@ class DataStore {
     this.STORAGE_KEY_LEGACY_HANDLED = 'wma_ecosystem_v5_handled_ids_v6';
 
     this.legacyV5Candidates = { projects: [], activities: [] };
+  }
+
+  getSpeciesMeta(name) {
+    if (!name) return null;
+    const exact = this.species.find(s => s.name === name);
+    if (exact) return exact;
+    if (name === '붉은귀거북') {
+      return this.species.find(s => s.name === '붉은귀거북속 전종') || null;
+    }
+    return null;
+  }
+
+  isAnimalSpecies(name) {
+    const meta = this.getSpeciesMeta(name);
+    if (meta) return meta.unit_type === '개체수·kg';
+    return ['붉은귀거북', '황소개구리', '뉴트리아', '미국가재', '배스', '블루길', '강준치', '송어', '거북', '개미', '매미', '말벌', '메뚜기'].some(k => String(name || '').includes(k));
+  }
+
+  getNextRoundForProject(projectId, dateStr) {
+    const projActs = this.getActiveActivities()
+      .filter(a => a.project_id === projectId)
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    if (!dateStr) return projActs.length + 1;
+    let rank = 1;
+    projActs.forEach(a => {
+      if (a.date && a.date <= dateStr) rank += 1;
+    });
+    return rank;
+  }
+
+  /**
+   * 작업일지 입력값 검증 (2단계 B항)
+   */
+  validateActivityInput(input, project) {
+    const errors = [];
+    const warnings = [];
+
+    if (!input.branch_id) errors.push('소속 지부를 선택해 주세요.');
+    if (!input.date) errors.push('작업 일자를 입력해 주세요.');
+
+    const workers = Number(input.worker_count);
+    if (isNaN(workers) || workers < 1) {
+      errors.push('투입 인원은 1명 이상이어야 합니다.');
+    }
+
+    if (input.area_m2 !== null && input.area_m2 !== undefined && input.area_m2 !== '') {
+      const areaVal = Number(input.area_m2);
+      if (isNaN(areaVal) || areaVal < 0) errors.push('작업 면적은 0 이상이어야 합니다.');
+    }
+
+    if (input.work_hours !== null && input.work_hours !== undefined && input.work_hours !== '') {
+      const hVal = Number(input.work_hours);
+      if (isNaN(hVal) || hVal < 0) errors.push('실작업 시간은 0 이상이어야 합니다.');
+    }
+
+    if (Array.isArray(input.species_results)) {
+      input.species_results.forEach((sr, idx) => {
+        if (sr.kg !== null && sr.kg !== undefined && sr.kg !== '' && Number(sr.kg) < 0) {
+          errors.push(`대상종 #${idx + 1}의 수거량(kg)은 0 이상이어야 합니다.`);
+        }
+        if (sr.count !== null && sr.count !== undefined && sr.count !== '' && Number(sr.count) < 0) {
+          errors.push(`대상종 #${idx + 1}의 개체수는 0 이상이어야 합니다.`);
+        }
+      });
+    }
+
+    // 좌표 십진수 범위 검증 (위도 33~39, 경도 124~132)
+    const hasLat = input.lat !== null && input.lat !== undefined && input.lat !== '';
+    const hasLng = input.lng !== null && input.lng !== undefined && input.lng !== '';
+    if (hasLat || hasLng) {
+      const lat = Number(input.lat);
+      const lng = Number(input.lng);
+      if (!hasLat || !hasLng || isNaN(lat) || isNaN(lng)) {
+        errors.push('위도와 경도를 모두 십진수 숫자로 입력해 주세요.');
+      } else {
+        if (lat < 33 || lat > 39) errors.push('위도는 33 ~ 39 범위의 십진수여야 합니다.');
+        if (lng < 124 || lng > 132) errors.push('경도는 124 ~ 132 범위의 십진수여야 합니다.');
+      }
+    }
+
+    // 작업일이 사업기간(period_start ~ period_end) 안인지 확인
+    if (project && input.date) {
+      const ps = project.period_start || '';
+      const pe = project.period_end || '';
+      const fullStart = /^\d{4}-\d{2}-\d{2}$/.test(ps) ? ps : (/^\d{4}-\d{2}$/.test(ps) ? `${ps}-01` : '');
+      const fullEnd = /^\d{4}-\d{2}-\d{2}$/.test(pe) ? pe : (/^\d{4}-\d{2}$/.test(pe) ? `${pe}-31` : '');
+      if (fullStart && input.date < fullStart) {
+        warnings.push(`작업일(${input.date})이 사업 시작일(${ps})보다 이전입니다.`);
+      }
+      if (fullEnd && input.date > fullEnd) {
+        warnings.push(`작업일(${input.date})이 사업 종료일(${pe})보다 이후입니다.`);
+      }
+    }
+
+    return { valid: errors.length === 0, errors, warnings };
   }
 
   /**
@@ -116,9 +212,17 @@ class DataStore {
   async loadInitialData() {
     const t = Date.now();
     try {
-      // 1. Branches Seed Data (Always fresh from server)
-      const bRes = await fetch(`data/branches.json?t=${t}`);
+      // 1. Branches & Species Seed Data (Always fresh from server)
+      const [bRes, sRes] = await Promise.all([
+        fetch(`data/branches.json?t=${t}`),
+        fetch(`data/species.json?t=${t}`).catch(() => null)
+      ]);
       this.branches = await bRes.json();
+      if (sRes && sRes.ok) {
+        this.species = await sRes.json();
+      } else {
+        this.species = [];
+      }
 
       // 2. Projects Data (Seed JSON + v6 user-added projects)
       const pRes = await fetch(`data/projects.json?t=${t}`);
@@ -183,7 +287,8 @@ class DataStore {
       return {
         branches: this.branches,
         projects: this.projects,
-        activities: this.getActiveActivities()
+        activities: this.getActiveActivities(),
+        species: this.species
       };
     } catch (err) {
       console.error('DataStore load error:', err);
@@ -406,6 +511,8 @@ class DataStore {
    */
   recalculateBranchStats() {
     const activeActivities = this.getActiveActivities();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
     // 1. Project-level rollup from activities
     this.projects.forEach(p => {
@@ -416,9 +523,12 @@ class DataStore {
       let areaOnlyMissingCount = 0;
       let totalHarvest = 0;
       let totalWorkers = 0;
+      let totalAnimalCount = 0;
       let unenteredCount = 0;
       let needsCheckActsCount = 0;
+      let lastActivityDate = null;
       const speciesTotals = {};
+      const speciesCountTotals = {};
 
       projActs.forEach(a => {
         const isEmpty = this.isActivityUnentered(a);
@@ -427,6 +537,11 @@ class DataStore {
         }
         if (a.needs_check === true) {
           needsCheckActsCount += 1;
+        }
+        if (a.date && /^\d{4}-\d{2}-\d{2}$/.test(a.date)) {
+          if (!lastActivityDate || a.date > lastActivityDate) {
+            lastActivityDate = a.date;
+          }
         }
 
         // 면적 집계: needs_check === true(또는 area_needs_check === true)인 면적은 확정 누계에서 제외하고 별도 집계
@@ -439,7 +554,6 @@ class DataStore {
             confirmedArea += areaVal;
           }
         } else if (!isEmpty) {
-          // 실적은 입력되었으나 면적만 비어 있는 건수
           areaOnlyMissingCount += 1;
         }
 
@@ -447,7 +561,7 @@ class DataStore {
           totalWorkers += Number(a.worker_count);
         }
 
-        // 수거량: species_results 합계 우선 (기존과 동일하게 유지)
+        // 수거량 및 동물류 개체수: species_results 합계 우선
         if (Array.isArray(a.species_results) && a.species_results.length > 0) {
           let actHarvest = 0;
           a.species_results.forEach(sr => {
@@ -458,6 +572,11 @@ class DataStore {
               if (kgVal > 0) {
                 speciesTotals[sr.species] = (speciesTotals[sr.species] || 0) + kgVal;
               }
+            }
+            const cntVal = (sr.count !== null && sr.count !== undefined && sr.count !== '') ? Number(sr.count) : 0;
+            if (!isNaN(cntVal) && cntVal > 0) {
+              totalAnimalCount += cntVal;
+              speciesCountTotals[sr.species] = (speciesCountTotals[sr.species] || 0) + cntVal;
             }
           });
           a.harvest_kg = actHarvest;
@@ -471,6 +590,49 @@ class DataStore {
       const workCount = projActs.length;
       const enteredCount = workCount - unenteredCount;
 
+      // 마지막 작업일지 입력일 및 경과일 계산 (진행 중 사업 14일 이상 미입력 경고)
+      let daysSinceLastActivity = null;
+      if (lastActivityDate) {
+        const lastDt = new Date(`${lastActivityDate}T00:00:00`);
+        if (!isNaN(lastDt.getTime())) {
+          daysSinceLastActivity = Math.max(0, Math.floor((today.getTime() - lastDt.getTime()) / 86400000));
+        }
+      }
+      const isStale14d = p.status === 'ongoing' && (daysSinceLastActivity === null || daysSinceLastActivity >= 14);
+
+      // 진행률 1: 사업기간 경과율 (%)
+      let periodProgressPct = null;
+      if (p.period_start && p.period_end && /^\d{4}-\d{2}-\d{2}$/.test(p.period_start) && /^\d{4}-\d{2}-\d{2}$/.test(p.period_end)) {
+        const sDt = new Date(`${p.period_start}T00:00:00`);
+        const eDt = new Date(`${p.period_end}T00:00:00`);
+        const span = eDt.getTime() - sDt.getTime();
+        if (span > 0) {
+          const elapsed = today.getTime() - sDt.getTime();
+          periodProgressPct = Math.round(Math.max(0, Math.min(100, (elapsed / span) * 100)));
+        }
+      }
+
+      // 진행률 2: 목표 대비 실적률 (%)
+      let targetProgressPct = null;
+      let targetProgressBasis = '';
+      if (Number(p.target_area_m2) > 0) {
+        targetProgressPct = Math.round((confirmedArea / Number(p.target_area_m2)) * 1000) / 10;
+        targetProgressBasis = '면적';
+      } else if (Number(p.target_harvest_kg) > 0) {
+        targetProgressPct = Math.round((totalHarvest / Number(p.target_harvest_kg)) * 1000) / 10;
+        targetProgressBasis = '수거량';
+      } else if (Number(p.target_animal_count) > 0) {
+        targetProgressPct = Math.round((totalAnimalCount / Number(p.target_animal_count)) * 1000) / 10;
+        targetProgressBasis = '개체수';
+      }
+
+      // 확인 필요 건수 집계
+      let projNeedsCheckCount = needsCheckActsCount;
+      if (p.needs_check) projNeedsCheckCount += 1;
+      if (p.contract_method_needs_check) projNeedsCheckCount += 1;
+      if (p.drone_flights_needs_check) projNeedsCheckCount += 1;
+      if (Array.isArray(p.features_needs_check)) projNeedsCheckCount += p.features_needs_check.length;
+
       // total_area_m2는 확인된 확정 면적만 반영, 확인 필요 면적은 unverified_area_m2로 분리
       p.confirmed_area_m2 = confirmedArea;
       p.unverified_area_m2 = unverifiedArea;
@@ -478,12 +640,21 @@ class DataStore {
       p.area_only_missing_count = areaOnlyMissingCount;
       p.area_missing_count = areaOnlyMissingCount + unenteredCount;
       p.total_harvest_kg = totalHarvest;
+      p.total_animal_count = totalAnimalCount;
       p.total_workers = totalWorkers;
       p.work_count = workCount;
       p.entered_work_count = enteredCount;
       p.unentered_work_count = unenteredCount;
       p.needs_check_activities_count = needsCheckActsCount;
+      p.needs_check_total_count = projNeedsCheckCount;
       p.species_totals = speciesTotals;
+      p.species_count_totals = speciesCountTotals;
+      p.last_activity_date = lastActivityDate;
+      p.days_since_last_activity = daysSinceLastActivity;
+      p.is_stale_14d = isStale14d;
+      p.period_progress_pct = periodProgressPct;
+      p.target_progress_pct = targetProgressPct;
+      p.target_progress_basis = targetProgressBasis;
       p.period = this.formatProjectPeriod(p);
 
       // status_label 자동 생성
@@ -520,10 +691,17 @@ class DataStore {
       b.area_only_missing_count = 0;
       b.area_missing_count = 0;
       b.total_harvest_kg = 0;
+      b.total_animal_count = 0;
       b.total_workers = 0;
       b.total_work_count = 0;
       b.entered_work_count = 0;
       b.unentered_work_count = 0;
+      b.total_contract_amount = 0;
+      b.needs_check_count = 0;
+      b._periodProgressSum = 0;
+      b._periodProgressCnt = 0;
+      b._targetProgressSum = 0;
+      b._targetProgressCnt = 0;
       if (!b.is_hq) {
         b.status = 'standby';
       }
@@ -548,15 +726,33 @@ class DataStore {
         b.area_only_missing_count += (Number(p.area_only_missing_count) || 0);
         b.area_missing_count += (Number(p.area_missing_count) || 0);
         b.total_harvest_kg += (Number(p.total_harvest_kg) || 0);
+        b.total_animal_count += (Number(p.total_animal_count) || 0);
         b.total_workers += (Number(p.total_workers) || 0);
         b.total_work_count += (Number(p.work_count) || 0);
         b.entered_work_count += (Number(p.entered_work_count) || 0);
         b.unentered_work_count += (Number(p.unentered_work_count) || 0);
+        b.total_contract_amount += (Number(p.contract_amount) || 0);
+        b.needs_check_count += (Number(p.needs_check_total_count) || 0);
+
+        if (p.period_progress_pct !== null && p.period_progress_pct !== undefined) {
+          b._periodProgressSum += p.period_progress_pct;
+          b._periodProgressCnt += 1;
+        }
+        if (p.target_progress_pct !== null && p.target_progress_pct !== undefined) {
+          b._targetProgressSum += p.target_progress_pct;
+          b._targetProgressCnt += 1;
+        }
       }
     });
 
-    // 지부 상태 결정: 진행 중(ongoing) / 완료(올해 사업 있음, completed) / 대기(standby)
+    // 지부 상태 및 평균 진행률 계산
     this.branches.forEach(b => {
+      b.avg_period_progress_pct = b._periodProgressCnt > 0 ? Math.round(b._periodProgressSum / b._periodProgressCnt) : null;
+      b.avg_target_progress_pct = b._targetProgressCnt > 0 ? Math.round((b._targetProgressSum / b._targetProgressCnt) * 10) / 10 : null;
+      delete b._periodProgressSum;
+      delete b._periodProgressCnt;
+      delete b._targetProgressSum;
+      delete b._targetProgressCnt;
       if (b.is_hq) return;
       if (b.ongoing_projects_count > 0) {
         b.status = 'ongoing';
