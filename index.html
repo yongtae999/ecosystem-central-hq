@@ -21,12 +21,15 @@
   <!-- Chart.js 4.4 CDN for HQ Real-time Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-  <!-- Firebase 10.8 App & Realtime Database SDK (Nationwide Real-time Cloud Sync) -->
+  <!-- SheetJS (XLSX) CDN for Browser Excel Report Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Firebase 10.8 App & Realtime Database SDK (4단계 추후 연동 시 사용) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <!-- Main Tactical Theme CSS -->
-  <link rel="stylesheet" href="styles.css?v=20261201_stage1">
+  <link rel="stylesheet" href="styles.css?v=20261201_stage2">
 </head>
 <body class="theme-tactical">
 
@@ -89,6 +92,10 @@
 
       <button id="btn-open-activity-modal" class="btn-tactical emerald" title="현장 작업 결과 및 일지 등록">
         <i class="fa-solid fa-file-pen"></i> <span>작업일지 등록</span>
+      </button>
+
+      <button id="btn-open-excel-modal" class="btn-tactical secondary" title="월간 실적표·결과 요약·연간 집계·평가지침 엑셀 출력" style="border-color: rgba(16, 185, 129, 0.45); color: #34d399;">
+        <i class="fa-solid fa-file-excel"></i> <span>엑셀 출력</span>
       </button>
 
       <button id="btn-open-rollover-modal" class="btn-tactical secondary" title="연도 마감 백업 및 신규 연도 초기화">
@@ -265,8 +272,13 @@
           <canvas id="branchComparisonChart"></canvas>
         </div>
 
-        <div class="chart-container" style="height: 115px;">
+        <div class="chart-container" style="height: 115px; margin-bottom: 10px;">
           <canvas id="speciesDistributionChart"></canvas>
+        </div>
+
+        <!-- Branch Performance Summary Table (Stage 2 E) -->
+        <div class="branch-perf-table-wrap" id="branch-performance-table-wrap">
+          <!-- Populated by analytics.js -->
         </div>
       </div>
 
@@ -322,6 +334,9 @@
         <button type="button" id="mobile-action-add-activity" class="btn-tactical emerald">
           <i class="fa-solid fa-file-pen"></i> 현장 작업일지 등록
         </button>
+        <button type="button" id="mobile-action-open-excel" class="btn-tactical secondary" style="border-color: rgba(16, 185, 129, 0.45); color: #34d399;">
+          <i class="fa-solid fa-file-excel"></i> 엑셀 보고서 출력 (4종)
+        </button>
         <button type="button" id="mobile-action-open-rollover" class="btn-tactical secondary">
           <i class="fa-solid fa-clock-rotate-left"></i> 연도 마감 및 시즌 초기화
         </button>
@@ -354,29 +369,61 @@
             </select>
           </div>
           <div class="form-group flex-1">
-            <label>발주처 (유역청/지자체) *</label>
-            <input type="text" id="proj-client-input" class="form-input" placeholder="예: 기후부 원주지방환경청" required>
+            <label>사업 상태 *</label>
+            <select id="proj-status-select" class="form-input" required>
+              <option value="ongoing">진행 중</option>
+              <option value="completed">완료</option>
+              <option value="pending">대기 (미실시)</option>
+            </select>
           </div>
-        </div>
-
-        <div class="form-group">
-          <label>공식 사업명 *</label>
-          <input type="text" id="proj-title-input" class="form-input" placeholder="예: 2026년 소양호 생태계교란생물 제거사업" required>
-        </div>
-
-        <div class="form-group">
-          <label>사업 대상지 명칭 및 주소 *</label>
-          <input type="text" id="proj-loc-name-input" class="form-input" placeholder="예: 강원도 춘천시 소양호 상류 일원" required>
         </div>
 
         <div class="form-row">
           <div class="form-group flex-1">
-            <label>위도 (Latitude)</label>
-            <input type="number" step="0.000001" id="proj-lat-input" class="form-input" placeholder="예: 37.881234">
+            <label>발주처 구분</label>
+            <select id="proj-client-type-select" class="form-input">
+              <option value="">선택 (미입력)</option>
+              <option value="유역·지방환경청">유역·지방환경청</option>
+              <option value="지자체">지자체</option>
+              <option value="기타">기타</option>
+            </select>
           </div>
           <div class="form-group flex-1">
-            <label>경도 (Longitude)</label>
-            <input type="number" step="0.000001" id="proj-lng-input" class="form-input" placeholder="예: 127.734567">
+            <label>예산 구분</label>
+            <select id="proj-budget-type-select" class="form-input">
+              <option value="">선택 (미입력)</option>
+              <option value="교란생물 퇴치">교란생물 퇴치</option>
+              <option value="습지 관리">습지 관리</option>
+              <option value="지자체 보조">지자체 보조</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>발주처명 *</label>
+            <input type="text" id="proj-client-input" class="form-input" placeholder="예: 기후부 금강유역환경청" required>
+          </div>
+          <div class="form-group flex-1">
+            <label>공식 사업명 *</label>
+            <input type="text" id="proj-title-input" class="form-input" placeholder="예: 2026년 천내리습지 생태계 교란식물 제거 용역" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>사업 대상지 명칭 및 주소 *</label>
+          <input type="text" id="proj-loc-name-input" class="form-input" placeholder="예: 충청남도 금산군 제원면 천내리습지 1·2·3구간" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>위도 (십진수 33~39)</label>
+            <input type="number" step="0.000001" min="33" max="39" id="proj-lat-input" class="form-input" placeholder="예: 36.83641">
+          </div>
+          <div class="form-group flex-1">
+            <label>경도 (십진수 124~132)</label>
+            <input type="number" step="0.000001" min="124" max="132" id="proj-lng-input" class="form-input" placeholder="예: 126.19698">
           </div>
           <div class="form-group" style="align-self: flex-end;">
             <button type="button" id="btn-pick-map-loc" class="btn-tactical secondary" style="height: 38px;">
@@ -387,51 +434,62 @@
 
         <div class="form-row">
           <div class="form-group flex-1">
-            <label>사업 수행 기간</label>
-            <input type="text" id="proj-period-input" class="form-input" placeholder="예: 2026.05 ~ 2026.11" value="2026.05 ~ 2026.11">
+            <label>사업 시작일</label>
+            <input type="date" id="proj-period-start-input" class="form-input">
           </div>
           <div class="form-group flex-1">
-            <label>드론 전용 관제 웹페이지 URL (선택)</label>
+            <label>사업 종료일</label>
+            <input type="date" id="proj-period-end-input" class="form-input">
+          </div>
+          <div class="form-group flex-1">
+            <label>계약일</label>
+            <input type="date" id="proj-contract-date-input" class="form-input">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>계약금액 (원)</label>
+            <input type="number" min="0" step="1000" id="proj-contract-amount-input" class="form-input" placeholder="예: 15000000">
+          </div>
+          <div class="form-group flex-1">
+            <label>계약방법</label>
+            <select id="proj-contract-method-select" class="form-input">
+              <option value="">미입력 (확인 필요)</option>
+              <option value="수의계약">수의계약</option>
+              <option value="입찰">입찰</option>
+              <option value="협상에 의한 계약">협상에 의한 계약</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div class="form-group flex-1">
+            <label>드론 관제 URL (선택)</label>
             <input type="url" id="proj-drone-url-input" class="form-input" placeholder="https://...">
           </div>
         </div>
 
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>목표 대상 면적 (㎡)</label>
+            <input type="number" min="0" id="proj-target-area-input" class="form-input" placeholder="예: 67050">
+          </div>
+          <div class="form-group flex-1">
+            <label>목표 제거량 (kg)</label>
+            <input type="number" min="0" id="proj-target-harvest-input" class="form-input" placeholder="예: 10000">
+          </div>
+          <div class="form-group flex-1">
+            <label>동물류 목표 개체수 (선택)</label>
+            <input type="number" min="0" id="proj-target-animal-input" class="form-input" placeholder="예: 500">
+          </div>
+        </div>
+
         <div class="form-group">
-          <label>주요 대상 생태계교란생물 선택 (다중 선택 가능)</label>
-          <div class="species-category-group">
-            <div class="species-cat-title">🌿 교란식물</div>
-            <div class="species-checkbox-grid">
-              <label><input type="checkbox" name="proj-species" value="가시박" checked> 가시박</label>
-              <label><input type="checkbox" name="proj-species" value="단풍잎돼지풀" checked> 단풍잎돼지풀</label>
-              <label><input type="checkbox" name="proj-species" value="환삼덩굴" checked> 환삼덩굴</label>
-              <label><input type="checkbox" name="proj-species" value="서양금혼초"> 서양금혼초</label>
-              <label><input type="checkbox" name="proj-species" value="가시상추"> 가시상추</label>
-              <label><input type="checkbox" name="proj-species" value="돼지풀"> 돼지풀</label>
-              <label><input type="checkbox" name="proj-species" value="서양등골나물"> 서양등골나물</label>
-              <label><input type="checkbox" name="proj-species" value="미국쑥부쟁이"> 미국쑥부쟁이</label>
-              <label><input type="checkbox" name="proj-species" value="양미역취"> 양미역취</label>
-              <label><input type="checkbox" name="proj-species" value="가시대나무"> 가시대나무</label>
-              <label><input type="checkbox" name="proj-species" value="미국수련"> 미국수련</label>
-              <label><input type="checkbox" name="proj-species" value="도깨비가지"> 도깨비가지</label>
-            </div>
-
-            <div class="species-cat-title" style="margin-top: 8px;">🐟 교란어류</div>
-            <div class="species-checkbox-grid">
-              <label><input type="checkbox" name="proj-species" value="배스"> 배스 (큰입배스)</label>
-              <label><input type="checkbox" name="proj-species" value="블루길"> 블루길 (파랑볼우럭)</label>
-              <label><input type="checkbox" name="proj-species" value="강준치"> 강준치</label>
-            </div>
-
-            <div class="species-cat-title" style="margin-top: 8px;">🐢 양서·파충류 / 포유류</div>
-            <div class="species-checkbox-grid">
-              <label><input type="checkbox" name="proj-species" value="붉은귀거북"> 붉은귀거북</label>
-              <label><input type="checkbox" name="proj-species" value="황소개구리"> 황소개구리</label>
-              <label><input type="checkbox" name="proj-species" value="뉴트리아"> 뉴트리아</label>
-              <label><input type="checkbox" name="proj-species" value="미국가재"> 미국가재</label>
-            </div>
+          <label>주요 대상 생물 선택 (다중 선택 · data/species.json 연동)</label>
+          <div class="species-category-group" id="proj-species-dynamic-container" style="max-height: 190px; overflow-y: auto;">
+            <!-- Populated dynamically from data/species.json by admin-modal.js -->
           </div>
           <div style="margin-top: 6px;">
-            <input type="text" id="proj-custom-species-input" class="form-input" placeholder="기타 추가 생물종 직접 입력 (예: 늑대거북, 브라운송어 - 쉼표로 구분)">
+            <input type="text" id="proj-custom-species-input" class="form-input" placeholder="기타 추가 생물종 직접 입력 (쉼표로 구분)">
           </div>
         </div>
 
@@ -449,14 +507,14 @@
   </div>
 
   <!-- ===================================================================
-       MODAL 2: DAILY ACTIVITY LOG
+       MODAL 2: DAILY ACTIVITY LOG (KEI 평가지침 대응 보강)
        =================================================================== -->
   <div class="modal-overlay" id="modal-new-activity">
     <div class="modal-backdrop"></div>
-    <div class="modal-card">
+    <div class="modal-card" style="max-width: 680px;">
       <div class="modal-header">
         <div class="modal-title">
-          <i class="fa-solid fa-file-pen text-emerald"></i> 현장 작업일지 및 실적 간편 등록
+          <i class="fa-solid fa-file-pen text-emerald"></i> 현장 작업일지 및 실적 등록 (평가지침 대응)
         </div>
         <button class="modal-close-btn">&times;</button>
       </div>
@@ -482,41 +540,104 @@
             <label>작업 일자 *</label>
             <input type="date" id="act-date-input" class="form-input" required>
           </div>
+          <div class="form-group" style="width: 90px;">
+            <label>차수 (자동)</label>
+            <input type="number" id="act-round-input" class="form-input" min="1" placeholder="자동">
+          </div>
           <div class="form-group flex-1">
-            <label>작업 구분 *</label>
-            <input type="text" id="act-type-input" class="form-input" placeholder="예: 2차 물리적 굴취 및 예초" required>
+            <label>작업 구분 / 방법 *</label>
+            <input type="text" id="act-type-input" class="form-input" placeholder="예: 낫·예초기 제거 / 통발 포획" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>시작 시각</label>
+            <input type="time" id="act-start-time-input" class="form-input">
+          </div>
+          <div class="form-group flex-1">
+            <label>종료 시각</label>
+            <input type="time" id="act-end-time-input" class="form-input">
+          </div>
+          <div class="form-group flex-1">
+            <label>실작업 시간 (h)</label>
+            <input type="number" step="0.5" min="0" id="act-work-hours-input" class="form-input" placeholder="예: 6">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group flex-1">
             <label>투입 인원 (명) *</label>
-            <input type="number" id="act-worker-input" class="form-input" min="1" placeholder="예: 8" required>
+            <input type="number" id="act-worker-input" class="form-input" min="1" placeholder="1명 이상" required>
           </div>
           <div class="form-group flex-1">
-            <label>당일 작업 면적 (㎡) *</label>
-            <input type="number" id="act-area-input" class="form-input" min="0" placeholder="예: 15000" required>
+            <label>당일 작업 면적 (㎡ · 미확인 시 빈 값)</label>
+            <input type="number" id="act-area-input" class="form-input" min="0" placeholder="확인된 면적만 입력">
           </div>
           <div class="form-group flex-1">
-            <label>당일 수거량 (kg) *</label>
-            <input type="number" id="act-harvest-input" class="form-input" min="0" placeholder="예: 320" required>
+            <label>근거 문서명 (source)</label>
+            <input type="text" id="act-source-input" class="form-input" placeholder="예: 방제작업 결과표(261104).hwpx">
           </div>
+        </div>
+
+        <!-- 대상종별 실적 동적 입력 행 -->
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label style="margin:0;">대상종별 제거 실적 (식물: kg / 동물: 개체수·kg)</label>
+            <button type="button" id="btn-add-species-row" class="btn-tactical secondary" style="padding:3px 8px; font-size:0.7rem;">
+              <i class="fa-solid fa-plus"></i> 종 추가
+            </button>
+          </div>
+          <div id="act-species-rows-container" style="display:flex; flex-direction:column; gap:6px;">
+            <!-- Populated dynamically by admin-modal.js -->
+          </div>
+          <div style="font-size:0.72rem; color:#34d399; margin-top:4px; text-align:right;">
+            자동 합계 수거량: <b id="act-total-harvest-preview">0</b> kg
+          </div>
+        </div>
+
+        <!-- 작업 위치 십진수 좌표 (선택) -->
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>작업 위도 (십진수 33~39, 선택)</label>
+            <input type="number" step="0.000001" min="33" max="39" id="act-lat-input" class="form-input" placeholder="예: 36.83641">
+          </div>
+          <div class="form-group flex-1">
+            <label>작업 경도 (십진수 124~132, 선택)</label>
+            <input type="number" step="0.000001" min="124" max="132" id="act-lng-input" class="form-input" placeholder="예: 126.19698">
+          </div>
+          <div class="form-group" style="align-self: flex-end;">
+            <button type="button" id="btn-pick-act-map-loc" class="btn-tactical secondary" style="height: 38px;">
+              <i class="fa-solid fa-crosshairs"></i> 지도에서 찍기
+            </button>
+          </div>
+        </div>
+
+        <!-- 안전점검 및 비표적종(보호종) 혼획 여부 -->
+        <div class="form-row" style="align-items: center; background: rgba(15,23,42,0.55); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 8px 10px;">
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.75rem; color:#cbd5e1; margin:0; cursor:pointer;">
+            <input type="checkbox" id="act-safety-checked"> 안전점검 실시 완료
+          </label>
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.75rem; color:#fbbf24; margin:0 0 0 12px; cursor:pointer;">
+            <input type="checkbox" id="act-bycatch-occurred"> 비표적종(보호종) 혼획 발생
+          </label>
+          <input type="text" id="act-bycatch-action" class="form-input flex-1" style="margin-left:10px; height:30px; font-size:0.74rem;" placeholder="혼획 시 조치 내용 (예: 금개구리 즉시 방사)">
         </div>
 
         <div class="form-group">
           <label>현장 작업 요약 및 특이사항</label>
-          <textarea id="act-summary-input" class="form-input" rows="2" placeholder="예: 수변 수목을 타고 올라가는 가시박 줄기 절단 및 지상부 전량 수거·퇴비화 처리 완료"></textarea>
+          <textarea id="act-summary-input" class="form-input" rows="2" placeholder="예: 수변 가시박 밑둥 절단 및 현장 건조 처리 완료"></textarea>
         </div>
 
-        <!-- Photo Uploader (Max 5, Client WebP Compression) -->
+        <!-- Photo Uploader (Max 5, Client WebP Compression, 작업 전/중/후 구분) -->
         <div class="form-group">
-          <label>📷 현장 대표 사진 (최대 5장 · 자동 WebP 초고효율 압축)</label>
+          <label>📷 현장 대표 사진 (최대 5장 · 작업 전/중/후 구분 · 자동 WebP 압축)</label>
           <div class="photo-upload-container">
             <input type="file" id="act-photos-input" class="photo-file-input" accept="image/*" multiple style="display: none;">
             <div class="photo-drop-zone" id="photo-drop-zone">
               <i class="fa-solid fa-cloud-arrow-up"></i>
               <span>클릭하거나 사진을 끌어다 놓으세요 (최대 5장)</span>
-              <small style="color: #64748b; display: block; margin-top: 3px;">장당 100KB 내외 자동 리사이즈 및 WebP 압축 적용</small>
+              <small style="color: #64748b; display: block; margin-top: 3px;">업로드 후 각 사진별로 작업 전 / 작업 중 / 작업 후를 선택할 수 있습니다</small>
             </div>
             <div class="photo-preview-grid" id="photo-preview-grid"></div>
           </div>
@@ -525,7 +646,7 @@
         <div class="modal-actions">
           <button type="button" class="btn-tactical secondary modal-close-btn">취소</button>
           <button type="submit" class="btn-tactical emerald">
-            <i class="fa-solid fa-cloud-arrow-up"></i> 실적 등록 및 자동 집계
+            <i class="fa-solid fa-check-circle"></i> 실적 등록 및 자동 합산
           </button>
         </div>
       </form>
@@ -667,13 +788,84 @@
     </div>
   </div>
 
+  <!-- ===================================================================
+       MODAL 7: EXCEL REPORT EXPORTER (SheetJS 4종)
+       =================================================================== -->
+  <div class="modal-overlay" id="modal-excel-export">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width: 600px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-file-excel text-emerald"></i> 엑셀 보고서 출력 (4종 · 브라우저 즉시 다운로드)
+        </div>
+        <button class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-form" style="padding: 18px 24px;">
+        <div class="form-row" style="margin-bottom: 12px;">
+          <div class="form-group flex-1">
+            <label>대상 사업 선택 (월간 실적표·결과 요약용)</label>
+            <select id="excel-project-select" class="form-input">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+          <div class="form-group" style="width: 150px;">
+            <label>대상 월 (월간 실적표)</label>
+            <select id="excel-month-select" class="form-input">
+              <option value="all">전체 기간</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="excel-report-grid">
+          <button type="button" id="btn-excel-monthly" class="excel-report-btn">
+            <i class="fa-solid fa-calendar-check text-cyan"></i>
+            <div>
+              <b>1. 사업별 월간 작업실적표</b>
+              <span>일자·차수·인원·시간·면적·종별 수거량 (발주처 월별 보고·정산 대조용)</span>
+            </div>
+          </button>
+
+          <button type="button" id="btn-excel-project-summary" class="excel-report-btn">
+            <i class="fa-solid fa-clipboard-check text-emerald"></i>
+            <div>
+              <b>2. 사업별 결과 요약표</b>
+              <span>목표 대비 달성도·종별 누계·작업 횟수·연인원·확인 필요 항목 목록</span>
+            </div>
+          </button>
+
+          <button type="button" id="btn-excel-annual-rollup" class="excel-report-btn">
+            <i class="fa-solid fa-building-columns text-amber"></i>
+            <div>
+              <b>3. 지부별·전국 연간 집계표</b>
+              <span>지부별 사업 수·계약금액 합계·확인/확인필요 면적·수거량·인원 합계</span>
+            </div>
+          </button>
+
+          <button type="button" id="btn-excel-eval-guideline" class="excel-report-btn">
+            <i class="fa-solid fa-scale-balanced" style="color:#c084fc;"></i>
+            <div>
+              <b>4. 평가지침 양식 요약 (KEI 기준)</b>
+              <span>분류군·대상종별 달성목표, 실적(면적/kg/개체수), 달성도(%)</span>
+            </div>
+          </button>
+        </div>
+
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button type="button" class="btn-tactical secondary modal-close-btn" style="width: 100%;">닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- App Modules -->
-  <script src="cloud-sync.js?v=20261201_stage1"></script>
-  <script src="data-store.js?v=20261201_stage1"></script>
-  <script src="map-controller.js?v=20261201_stage1"></script>
-  <script src="branch-manager.js?v=20261201_stage1"></script>
-  <script src="analytics.js?v=20261201_stage1"></script>
-  <script src="admin-modal.js?v=20261201_stage1"></script>
-  <script src="app.js?v=20261201_stage1"></script>
+  <script src="cloud-sync.js?v=20261201_stage2"></script>
+  <script src="data-store.js?v=20261201_stage2"></script>
+  <script src="excel-exporter.js?v=20261201_stage2"></script>
+  <script src="map-controller.js?v=20261201_stage2"></script>
+  <script src="branch-manager.js?v=20261201_stage2"></script>
+  <script src="analytics.js?v=20261201_stage2"></script>
+  <script src="admin-modal.js?v=20261201_stage2"></script>
+  <script src="app.js?v=20261201_stage2"></script>
 </body>
 </html>

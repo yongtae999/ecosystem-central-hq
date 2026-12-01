@@ -175,6 +175,14 @@ function setupMobileNavigation(adminModal, mapCtrl, dataStore) {
     });
   }
 
+  const btnMobileExcel = document.getElementById('mobile-action-open-excel');
+  if (btnMobileExcel) {
+    btnMobileExcel.addEventListener('click', () => {
+      closeQuickSheet();
+      adminModal.openExcelModal();
+    });
+  }
+
   const btnRollover = document.getElementById('mobile-action-open-rollover');
   if (btnRollover) {
     btnRollover.addEventListener('click', () => {
