@@ -524,11 +524,13 @@ class DataStore {
       let totalHarvest = 0;
       let totalWorkers = 0;
       let totalAnimalCount = 0;
+      let hasAnimalCountRecorded = false;
       let unenteredCount = 0;
       let needsCheckActsCount = 0;
       let lastActivityDate = null;
       const speciesTotals = {};
       const speciesCountTotals = {};
+      const speciesCountRecorded = {};
 
       projActs.forEach(a => {
         const isEmpty = this.isActivityUnentered(a);
@@ -573,10 +575,14 @@ class DataStore {
                 speciesTotals[sr.species] = (speciesTotals[sr.species] || 0) + kgVal;
               }
             }
-            const cntVal = (sr.count !== null && sr.count !== undefined && sr.count !== '') ? Number(sr.count) : 0;
-            if (!isNaN(cntVal) && cntVal > 0) {
-              totalAnimalCount += cntVal;
-              speciesCountTotals[sr.species] = (speciesCountTotals[sr.species] || 0) + cntVal;
+            if (sr.count !== null && sr.count !== undefined && sr.count !== '') {
+              const cntVal = Number(sr.count);
+              if (!isNaN(cntVal)) {
+                hasAnimalCountRecorded = true;
+                speciesCountRecorded[sr.species] = true;
+                totalAnimalCount += cntVal;
+                speciesCountTotals[sr.species] = (speciesCountTotals[sr.species] || 0) + cntVal;
+              }
             }
           });
           a.harvest_kg = actHarvest;
@@ -641,6 +647,7 @@ class DataStore {
       p.area_missing_count = areaOnlyMissingCount + unenteredCount;
       p.total_harvest_kg = totalHarvest;
       p.total_animal_count = totalAnimalCount;
+      p.has_animal_count_recorded = hasAnimalCountRecorded;
       p.total_workers = totalWorkers;
       p.work_count = workCount;
       p.entered_work_count = enteredCount;
@@ -649,6 +656,7 @@ class DataStore {
       p.needs_check_total_count = projNeedsCheckCount;
       p.species_totals = speciesTotals;
       p.species_count_totals = speciesCountTotals;
+      p.species_count_recorded = speciesCountRecorded;
       p.last_activity_date = lastActivityDate;
       p.days_since_last_activity = daysSinceLastActivity;
       p.is_stale_14d = isStale14d;
@@ -692,6 +700,7 @@ class DataStore {
       b.area_missing_count = 0;
       b.total_harvest_kg = 0;
       b.total_animal_count = 0;
+      b.has_animal_count_recorded = false;
       b.total_workers = 0;
       b.total_work_count = 0;
       b.entered_work_count = 0;
@@ -727,6 +736,7 @@ class DataStore {
         b.area_missing_count += (Number(p.area_missing_count) || 0);
         b.total_harvest_kg += (Number(p.total_harvest_kg) || 0);
         b.total_animal_count += (Number(p.total_animal_count) || 0);
+        if (p.has_animal_count_recorded) b.has_animal_count_recorded = true;
         b.total_workers += (Number(p.total_workers) || 0);
         b.total_work_count += (Number(p.work_count) || 0);
         b.entered_work_count += (Number(p.entered_work_count) || 0);

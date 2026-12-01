@@ -20,10 +20,26 @@ class MapController {
     this.branches = branchesData || [];
     this.projects = projectsData || [];
 
+    if (typeof maplibregl === 'undefined') {
+      console.warn('⚠️ MapLibre 라이브러리를 불러오지 못해 지도 없이 관제 화면을 표시합니다.');
+      const el = document.getElementById(this.containerId);
+      if (el) {
+        el.innerHTML = `
+          <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; padding:24px; text-align:center; color:#94a3b8; background:rgba(6,9,14,0.85);">
+            <i class="fa-solid fa-map-location-dot" style="font-size:2rem; color:#38bdf8; margin-bottom:10px;"></i>
+            <div style="font-size:0.9rem; font-weight:700; color:#e2e8f0; margin-bottom:6px;">지도 엔진(MapLibre)을 불러오지 못했습니다</div>
+            <div style="font-size:0.78rem; line-height:1.5;">네트워크 또는 CDN 연결 문제로 지도가 표시되지 않으나,<br>좌·우측 KPI, 사업 목록, 작업일지 등록 및 엑셀 출력은 정상 작동합니다.</div>
+          </div>
+        `;
+      }
+      return null;
+    }
+
     // Korea National Center Overview
     const koreaCenter = [127.5000, 36.3000];
 
-    this.map = new maplibregl.Map({
+    try {
+      this.map = new maplibregl.Map({
       container: this.containerId,
       style: {
         version: 8,
@@ -114,11 +130,16 @@ class MapController {
       });
     }
 
-    this.map.on('move', () => this.updateHudTelemetry());
-    this.map.on('zoom', () => this.updateHudTelemetry());
-    this.map.on('pitch', () => this.updateHudTelemetry());
+      this.map.on('move', () => this.updateHudTelemetry());
+      this.map.on('zoom', () => this.updateHudTelemetry());
+      this.map.on('pitch', () => this.updateHudTelemetry());
 
-    return this.map;
+      return this.map;
+    } catch (err) {
+      console.warn('⚠️ MapLibre 초기화 실패:', err);
+      this.map = null;
+      return null;
+    }
   }
 
   bindToolbarEvents() {
@@ -268,6 +289,7 @@ class MapController {
   }
 
   renderMarkers() {
+    if (!this.map || typeof maplibregl === 'undefined') return;
     // Clear old markers
     if (this.markers && this.markers.length) {
       this.markers.forEach(m => m.remove());
@@ -422,6 +444,7 @@ class MapController {
   }
 
   flyToBranch(branchId) {
+    if (!this.map) return;
     const branch = this.branches.find(b => b.id === branchId);
     if (!branch) return;
 
@@ -436,6 +459,7 @@ class MapController {
   }
 
   flyToProject(projectId) {
+    if (!this.map) return;
     const proj = this.projects.find(p => p.id === projectId);
     if (!proj) return;
 
@@ -450,6 +474,7 @@ class MapController {
   }
 
   flyToNationalOverview() {
+    if (!this.map) return;
     this.map.flyTo({
       center: [127.5000, 36.3000],
       zoom: 7.3,
