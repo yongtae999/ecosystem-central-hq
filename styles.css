@@ -2177,3 +2177,19 @@ body {
   font-size: 0.71rem;
   color: #94a3b8;
 }
+
+/* ===================================================================
+   STAGE 3: MOBILE HEADER & MAP TOOLBAR POLISH (<= 768px)
+   =================================================================== */
+@media (max-width: 768px) {
+  #btn-open-excel-modal,
+  #btn-open-import-json-modal {
+    display: none !important;
+  }
+
+  .map-floating-toolbar {
+    bottom: 72px !important;
+    max-width: calc(100vw - 20px);
+    overflow-x: auto;
+  }
+}

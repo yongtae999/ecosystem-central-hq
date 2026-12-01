@@ -66,6 +66,7 @@ class ExcelExporter {
     let sumUnvArea = 0;
     let sumHarvest = 0;
     let sumAnimalCount = 0;
+    let anyAnimalCountRecorded = false;
     const spSums = {};
     spCols.forEach(s => { spSums[s] = 0; });
 
@@ -91,19 +92,28 @@ class ExcelExporter {
 
       const spMap = {};
       let actCnt = 0;
+      let actHasAnimalSp = false;
+      let actCountRecorded = false;
       (a.species_results || []).forEach(sr => {
         if (!sr || !sr.species) return;
         const k = Number(sr.kg) || 0;
         spMap[sr.species] = (spMap[sr.species] || 0) + k;
         spSums[sr.species] = (spSums[sr.species] || 0) + k;
-        if (sr.count !== null && sr.count !== undefined && sr.count !== '') {
-          actCnt += Number(sr.count) || 0;
+        if (ds.isAnimalSpecies(sr.species)) actHasAnimalSp = true;
+        if (sr.count !== null && sr.count !== undefined && sr.count !== '' && !isNaN(Number(sr.count))) {
+          actCnt += Number(sr.count);
+          actCountRecorded = true;
         }
       });
 
       const hVal = isEmpty ? '' : (Number(a.harvest_kg) || 0);
       if (hVal !== '') sumHarvest += hVal;
-      sumAnimalCount += actCnt;
+      if (actCountRecorded) {
+        sumAnimalCount += actCnt;
+        anyAnimalCountRecorded = true;
+      }
+
+      const animalCell = isEmpty ? '' : (actCountRecorded ? actCnt : (actHasAnimalSp ? '미기록' : ''));
 
       rows.push([
         a.date || '',
@@ -116,7 +126,7 @@ class ExcelExporter {
         unvArea,
         ...spCols.map(s => (isEmpty ? '' : (spMap[s] ?? 0))),
         hVal,
-        actCnt > 0 ? actCnt : '',
+        animalCell,
         a.safety_checked ? '실시' : '',
         a.bycatch_occurred ? `발생(${a.bycatch_action || ''})` : '',
         a.source || '',
@@ -135,7 +145,7 @@ class ExcelExporter {
       sumUnvArea,
       ...spCols.map(s => spSums[s]),
       sumHarvest,
-      sumAnimalCount > 0 ? sumAnimalCount : '',
+      anyAnimalCountRecorded ? sumAnimalCount : '미기록',
       '',
       '',
       '',
@@ -183,7 +193,7 @@ class ExcelExporter {
       ['면적만 미입력(건)', proj.area_only_missing_count || 0, ''],
       ['실적 전체 미입력(건)', proj.unentered_work_count || 0, ''],
       ['누적 수거량(kg)', proj.total_harvest_kg || 0, ''],
-      ['누적 동물 개체수(마리)', proj.total_animal_count || 0, ''],
+      ['누적 동물 개체수(마리)', proj.has_animal_count_recorded ? (proj.total_animal_count || 0) : '미기록', ''],
       ['작업 횟수', `총 ${proj.work_count || 0}회 (실적 입력 ${proj.entered_work_count || 0}회)`, ''],
       ['연인원(명)', proj.total_workers || 0, ''],
       ['드론 비행(회)', proj.drone_flights || 0, proj.drone_flights_needs_check ? '확인 필요' : '']
@@ -198,12 +208,15 @@ class ExcelExporter {
     ]));
     spKeys.forEach(spName => {
       const meta = ds.getSpeciesMeta(spName);
+      const isAnimal = ds.isAnimalSpecies(spName);
+      const recorded = Boolean(proj.species_count_recorded && proj.species_count_recorded[spName]);
+      const cntCell = recorded ? ((proj.species_count_totals && proj.species_count_totals[spName]) || 0) : (isAnimal ? '미기록' : '-');
       speciesRows.push([
         spName,
         meta ? meta.taxon : '미분류',
         meta ? meta.category : '미분류',
         (proj.species_totals && proj.species_totals[spName]) || 0,
-        (proj.species_count_totals && proj.species_count_totals[spName]) || 0
+        cntCell
       ]);
     });
 
@@ -212,8 +225,14 @@ class ExcelExporter {
     if (proj.contract_method_needs_check) checkRows.push(['계약', '계약방법', '계약방법 확인 후 입력 필요']);
     if (proj.drone_flights_needs_check) checkRows.push(['드론', `비행 ${proj.drone_flights}회`, '근거 문서 확인 필요']);
     (proj.features_needs_check || []).forEach(f => checkRows.push(['시설/특이사항', f, '근거 확인 필요']));
+    // 작업일지 확인필요항목: 날짜·차수 오름차순 정렬
     ds.getActiveActivities()
       .filter(a => a.project_id === projectId && a.needs_check)
+      .sort((a, b) => {
+        const dCmp = String(a.date || '').localeCompare(String(b.date || ''));
+        if (dCmp !== 0) return dCmp;
+        return (Number(a.round) || 0) - (Number(b.round) || 0);
+      })
       .forEach(a => checkRows.push(['작업일지', `${a.date} (${a.round || ''}차)`, a.note || '확인 필요']));
 
     const wb = XLSX.utils.book_new();
@@ -241,10 +260,11 @@ class ExcelExporter {
     ]];
 
     let tProj = 0, tOng = 0, tComp = 0, tPend = 0, tAmt = 0;
-    let tConfA = 0, tUnvA = 0, tKg = 0, tCnt = 0, tWork = 0, tWC = 0, tEC = 0, tChk = 0;
+    let tConfA = 0, tUnvA = 0, tKg = 0, tCnt = 0, tCntRec = false, tWork = 0, tWC = 0, tEC = 0, tChk = 0;
 
     branches.forEach(b => {
       const stLabel = b.status === 'ongoing' ? '진행 중' : (b.status === 'completed' ? '완료' : '대기');
+      const cntCell = b.has_animal_count_recorded ? (b.total_animal_count || 0) : (b.total_projects_count > 0 ? '미기록' : 0);
       rows.push([
         b.name,
         stLabel,
@@ -256,7 +276,7 @@ class ExcelExporter {
         b.confirmed_work_area_m2 || 0,
         b.unverified_work_area_m2 || 0,
         b.total_harvest_kg || 0,
-        b.total_animal_count || 0,
+        cntCell,
         b.total_workers || 0,
         b.total_work_count || 0,
         b.entered_work_count || 0,
@@ -272,6 +292,7 @@ class ExcelExporter {
       tUnvA += b.unverified_work_area_m2 || 0;
       tKg += b.total_harvest_kg || 0;
       tCnt += b.total_animal_count || 0;
+      if (b.has_animal_count_recorded) tCntRec = true;
       tWork += b.total_workers || 0;
       tWC += b.total_work_count || 0;
       tEC += b.entered_work_count || 0;
@@ -280,7 +301,7 @@ class ExcelExporter {
 
     rows.push([
       '전국 합계', '', tProj, tOng, tComp, tPend, tAmt,
-      tConfA, tUnvA, tKg, tCnt, tWork, tWC, tEC, tChk
+      tConfA, tUnvA, tKg, tCntRec ? tCnt : '미기록', tWork, tWC, tEC, tChk
     ]);
 
     const wb = XLSX.utils.book_new();
@@ -308,8 +329,8 @@ class ExcelExporter {
     const taxonTargetPerf = {};
     const taxonNoTargetPerf = {};
     taxonOrder.forEach(t => {
-      taxonTargetPerf[t] = { kg: 0, count: 0, speciesSet: new Set() };
-      taxonNoTargetPerf[t] = { kg: 0, count: 0, speciesSet: new Set() };
+      taxonTargetPerf[t] = { kg: 0, count: 0, countRecorded: false, speciesSet: new Set() };
+      taxonNoTargetPerf[t] = { kg: 0, count: 0, countRecorded: false, speciesSet: new Set() };
     });
 
     acts.forEach(a => {
@@ -323,13 +344,17 @@ class ExcelExporter {
         const meta = ds.getSpeciesMeta(sr.species);
         const taxon = (meta && taxonTargetPerf[meta.taxon]) ? meta.taxon : '기타';
         const kgVal = Number(sr.kg) || 0;
-        const cntVal = Number(sr.count) || 0;
+        const hasCnt = sr.count !== null && sr.count !== undefined && sr.count !== '' && !isNaN(Number(sr.count));
+        const cntVal = hasCnt ? Number(sr.count) : 0;
 
         const bucket = (taxon === '식물' ? (hasPlantTarget ? taxonTargetPerf[taxon] : taxonNoTargetPerf[taxon])
           : (hasAnimalTarget ? taxonTargetPerf[taxon] : taxonNoTargetPerf[taxon]));
         bucket.kg += kgVal;
-        bucket.count += cntVal;
-        if (kgVal > 0 || cntVal > 0) bucket.speciesSet.add(sr.species);
+        if (hasCnt) {
+          bucket.count += cntVal;
+          bucket.countRecorded = true;
+        }
+        if (kgVal > 0 || (hasCnt && cntVal > 0)) bucket.speciesSet.add(sr.species);
 
         if (!spMap[sr.species]) {
           spMap[sr.species] = {
@@ -337,12 +362,17 @@ class ExcelExporter {
             taxon,
             category: meta ? meta.category : '미분류',
             unit_type: meta ? meta.unit_type : '미분류',
+            isAnimal: ds.isAnimalSpecies(sr.species),
             kg: 0,
-            count: 0
+            count: 0,
+            countRecorded: false
           };
         }
         spMap[sr.species].kg += kgVal;
-        spMap[sr.species].count += cntVal;
+        if (hasCnt) {
+          spMap[sr.species].count += cntVal;
+          spMap[sr.species].countRecorded = true;
+        }
       });
     });
 
@@ -419,12 +449,13 @@ class ExcelExporter {
       const hasNoTargetPerf = ntPerf.kg > 0 || ntPerf.count > 0;
 
       if (animalTargetCountSum > 0 && hasTargetPerf) {
-        const pct = `${Math.round((tPerf.count / animalTargetCountSum) * 1000) / 10}%`;
+        const pct = tPerf.countRecorded ? `${Math.round((tPerf.count / animalTargetCountSum) * 1000) / 10}%` : '개체수 미기록';
+        const cntLabel = tPerf.countRecorded ? `${tPerf.count.toLocaleString()}마리` : '미기록';
         summaryRows.push([
           `${t} (목표 입력 사업)`,
           tPerf.speciesSet.size,
           `${animalTargetCountSum.toLocaleString()}마리`,
-          `${tPerf.kg.toLocaleString()}kg / ${tPerf.count.toLocaleString()}마리`,
+          `${tPerf.kg.toLocaleString()}kg / ${cntLabel}`,
           pct,
           ''
         ]);
@@ -440,11 +471,12 @@ class ExcelExporter {
       }
 
       if (hasNoTargetPerf) {
+        const cntLabel = ntPerf.countRecorded ? `${ntPerf.count.toLocaleString()}마리` : '미기록';
         summaryRows.push([
           `${t} (목표 미입력 사업 실적)`,
           ntPerf.speciesSet.size,
           '목표 미입력',
-          `${ntPerf.kg.toLocaleString()}kg / ${ntPerf.count.toLocaleString()}마리`,
+          `${ntPerf.kg.toLocaleString()}kg / ${cntLabel}`,
           '목표 미입력',
           ''
         ]);
@@ -457,7 +489,8 @@ class ExcelExporter {
     Object.values(spMap)
       .sort((a, b) => b.kg - a.kg)
       .forEach(item => {
-        detailRows.push([item.name, item.taxon, item.category, item.unit_type, item.kg, item.count]);
+        const cntCell = item.countRecorded ? item.count : (item.isAnimal ? '미기록' : '-');
+        detailRows.push([item.name, item.taxon, item.category, item.unit_type, item.kg, cntCell]);
       });
 
     const wb = XLSX.utils.book_new();

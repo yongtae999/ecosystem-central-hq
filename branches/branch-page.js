@@ -138,26 +138,20 @@ class BranchMonitorApp {
         console.warn('Path fetch fallback:', e);
       }
 
-      // 예비 지부 배열 (3단계에서 제거 예정 — 누계 수치는 0으로 두어 화면 계산에 미사용)
-      if (!bRes || !Array.isArray(bRes)) {
-        bRes = [
-          { id: 'daejeon-chungnam-sejong', name: '대전·충남·세종 지부', short_name: '대전충남세종', region_code: 'DCS', lat: 36.473633, lng: 127.135716, zoom: 15.5, address: '충청남도 공주시 번영1로 99 (신관동)', tel: '041-932-6068', leader: '공 석', manager: '국장 권용태 (010-5871-4842)', dashboard_url: 'https://yongtae999.github.io/geumgang-drone-monitor/' },
-          { id: 'jeonbuk', name: '전북 지부', short_name: '전북', region_code: 'JB', lat: 35.929300, lng: 126.953120, zoom: 15.5, address: '전북특별자치도 익산시 목천로 7길 19 102호', tel: '063-853-7888', leader: '지부장 정영국 (010-5678-0000)', manager: '국장 양현진 (010-9444-2082)', dashboard_url: 'branches/jeonbuk/index.html' },
-          { id: 'seoul-gyeonggi', name: '서울·인천·경기 지부', short_name: '서울인천경기', region_code: 'SIG', lat: 37.818450, lng: 127.181230, zoom: 15.5, address: '경기도 포천시 가산면 가산로 321(마산리)', tel: '031-542-3480', leader: '지부장 이인모', manager: '국장 문혜선' },
-          { id: 'gangwon', name: '강원 지부', short_name: '강원', region_code: 'GW', lat: 37.324991, lng: 127.980181, zoom: 15.5, address: '강원특별자치도 원주시 양지로 70', tel: '033-734-4010', leader: '지부장 심영배', manager: '국장 임문수' },
-          { id: 'chungbuk', name: '충북 지부', short_name: '충북', region_code: 'CB', lat: 36.626342, lng: 127.509700, zoom: 15.5, address: '충청북도 청주시 상당구 중고개로 187 4층', tel: '043-265-5845', leader: '지부장 연영창', manager: '국장 권태수' },
-          { id: 'daegu-gyeongbuk', name: '대구·경북 지부', short_name: '대구경북', region_code: 'DGB', lat: 35.896341, lng: 128.514256, zoom: 15.5, address: '대구광역시 북구 한강로4길 9', tel: '053-312-0617', leader: '지부장 류석대', manager: '국장 민경태' },
-          { id: 'busan-ulsan-gyeongnam', name: '부산·울산·경남 지부', short_name: '부산울산경남', region_code: 'BUG', lat: 35.189068, lng: 128.245235, zoom: 15.5, address: '경상남도 진주시 진성면 동부로 1355', tel: '055-759-2626', leader: '공 석', manager: '국장 박도범' },
-          { id: 'gwangju-jeonnam', name: '광주·전남 지부', short_name: '광주전남', region_code: 'GJN', lat: 35.118230, lng: 126.860983, zoom: 15.5, address: '광주광역시 서구 매월2로15번길 16', tel: '062-374-6969', leader: '공 석', manager: '국장 이범기' },
-          { id: 'jeju', name: '제주 지부', short_name: '제주', region_code: 'JJ', lat: 33.495502, lng: 126.517837, zoom: 15.5, address: '제주특별자치도 제주시 서광로2길 24', tel: '064-702-2682', leader: '지부장 이성근', manager: '국장 장호진' }
-        ];
+      // data/branches.json 단일 원본 사용 (코드 내 중복 지부 배열 제거)
+      if (!bRes || !Array.isArray(bRes) || bRes.length === 0) {
+        const tableEl = document.getElementById('branch-info-table');
+        if (tableEl) {
+          tableEl.innerHTML = '<tr><td colspan="2" style="color:#fbbf24;">data/branches.json을 불러오지 못했습니다. 로컬 서버 또는 배포 주소를 확인해 주세요.</td></tr>';
+        }
+        return;
       }
 
       if (!pRes || !Array.isArray(pRes)) {
         pRes = [];
       }
 
-      this.branchData = bRes.find(b => b.id === this.branchId) || bRes[0];
+      this.branchData = bRes.find(b => b.id === this.branchId) || bRes.find(b => !b.is_hq) || bRes[0];
 
       // 2. Projects: Seed JSON + v6 user-added projects
       let allProjects = Array.isArray(pRes) ? [...pRes] : [];
@@ -451,6 +445,14 @@ class BranchMonitorApp {
   }
 
   initMap() {
+    if (typeof maplibregl === 'undefined') {
+      const vp = document.getElementById('map-viewport');
+      if (vp) {
+        vp.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:20px;text-align:center;color:#94a3b8;font-size:0.82rem;background:rgba(6,9,14,0.85);">지도 엔진(MapLibre)을 불러오지 못했습니다.<br>지부 정보·사업 목록·실적 집계는 정상 표시됩니다.</div>';
+      }
+      return;
+    }
+
     if (this.map) {
       this.setupMarkers();
       return;
@@ -551,7 +553,7 @@ class BranchMonitorApp {
   }
 
   setupMarkers() {
-    if (!this.map) return;
+    if (!this.map || typeof maplibregl === 'undefined') return;
     const b = this.branchData;
     if (!b) return;
 

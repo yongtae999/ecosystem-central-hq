@@ -524,11 +524,13 @@ class DataStore {
       let totalHarvest = 0;
       let totalWorkers = 0;
       let totalAnimalCount = 0;
+      let hasAnimalCountRecorded = false;
       let unenteredCount = 0;
       let needsCheckActsCount = 0;
       let lastActivityDate = null;
       const speciesTotals = {};
       const speciesCountTotals = {};
+      const speciesCountRecorded = {};
 
       projActs.forEach(a => {
         const isEmpty = this.isActivityUnentered(a);
@@ -573,10 +575,14 @@ class DataStore {
                 speciesTotals[sr.species] = (speciesTotals[sr.species] || 0) + kgVal;
               }
             }
-            const cntVal = (sr.count !== null && sr.count !== undefined && sr.count !== '') ? Number(sr.count) : 0;
-            if (!isNaN(cntVal) && cntVal > 0) {
-              totalAnimalCount += cntVal;
-              speciesCountTotals[sr.species] = (speciesCountTotals[sr.species] || 0) + cntVal;
+            if (sr.count !== null && sr.count !== undefined && sr.count !== '') {
+              const cntVal = Number(sr.count);
+              if (!isNaN(cntVal)) {
+                hasAnimalCountRecorded = true;
+                speciesCountRecorded[sr.species] = true;
+                totalAnimalCount += cntVal;
+                speciesCountTotals[sr.species] = (speciesCountTotals[sr.species] || 0) + cntVal;
+              }
             }
           });
           a.harvest_kg = actHarvest;
@@ -641,6 +647,7 @@ class DataStore {
       p.area_missing_count = areaOnlyMissingCount + unenteredCount;
       p.total_harvest_kg = totalHarvest;
       p.total_animal_count = totalAnimalCount;
+      p.has_animal_count_recorded = hasAnimalCountRecorded;
       p.total_workers = totalWorkers;
       p.work_count = workCount;
       p.entered_work_count = enteredCount;
@@ -649,6 +656,7 @@ class DataStore {
       p.needs_check_total_count = projNeedsCheckCount;
       p.species_totals = speciesTotals;
       p.species_count_totals = speciesCountTotals;
+      p.species_count_recorded = speciesCountRecorded;
       p.last_activity_date = lastActivityDate;
       p.days_since_last_activity = daysSinceLastActivity;
       p.is_stale_14d = isStale14d;
@@ -692,6 +700,7 @@ class DataStore {
       b.area_missing_count = 0;
       b.total_harvest_kg = 0;
       b.total_animal_count = 0;
+      b.has_animal_count_recorded = false;
       b.total_workers = 0;
       b.total_work_count = 0;
       b.entered_work_count = 0;
@@ -727,6 +736,7 @@ class DataStore {
         b.area_missing_count += (Number(p.area_missing_count) || 0);
         b.total_harvest_kg += (Number(p.total_harvest_kg) || 0);
         b.total_animal_count += (Number(p.total_animal_count) || 0);
+        if (p.has_animal_count_recorded) b.has_animal_count_recorded = true;
         b.total_workers += (Number(p.total_workers) || 0);
         b.total_work_count += (Number(p.work_count) || 0);
         b.entered_work_count += (Number(p.entered_work_count) || 0);
@@ -859,6 +869,7 @@ class DataStore {
 
   addProject(newProj) {
     newProj.id = `proj-${newProj.branch_id}-${Date.now()}`;
+    newProj.updated_at = new Date().toISOString();
     this.projects.unshift(newProj);
     this.saveProjects();
 
@@ -872,7 +883,9 @@ class DataStore {
     const idx = this.projects.findIndex(p => p.id === updatedProj.id);
     if (idx >= 0) {
       const existing = this.projects[idx];
-      this.projects[idx] = Object.assign({}, existing, updatedProj);
+      this.projects[idx] = Object.assign({}, existing, updatedProj, {
+        updated_at: new Date().toISOString()
+      });
       this.saveProjects();
 
       if (window.cloudSync) {
@@ -898,6 +911,7 @@ class DataStore {
 
   addActivity(newAct) {
     newAct.id = `act-${Date.now()}`;
+    newAct.updated_at = new Date().toISOString();
     const normalized = this.normalizeActivity(newAct);
     this.activities.unshift(normalized);
     this.saveActivities();
@@ -912,8 +926,139 @@ class DataStore {
     const act = this.activities.find(a => a.id === activityId);
     if (!act) return false;
     act.deleted = true;
+    act.updated_at = new Date().toISOString();
     this.saveActivities();
     return true;
+  }
+
+  /**
+   * 지부 JSON 백업 파일 분석 (중복 제거, 같은 id는 최신 수정일 우선 추천, 충돌 목록 반환)
+   */
+  analyzeJsonBackupImport(bundle) {
+    if (!bundle || typeof bundle !== 'object') {
+      throw new Error('올바른 JSON 백업 형식이 아닙니다.');
+    }
+    const incomingProjects = Array.isArray(bundle.projects) ? bundle.projects : [];
+    const incomingActivities = Array.isArray(bundle.activities) ? bundle.activities : [];
+    const fallbackTs = bundle.exported_at || '';
+
+    const stripComputed = (obj) => {
+      const clone = Object.assign({}, obj);
+      ['total_area_m2', 'confirmed_area_m2', 'unverified_area_m2', 'area_only_missing_count', 'area_missing_count',
+       'total_harvest_kg', 'total_animal_count', 'has_animal_count_recorded', 'total_workers', 'work_count',
+       'entered_work_count', 'unentered_work_count', 'needs_check_activities_count', 'needs_check_total_count',
+       'species_totals', 'species_count_totals', 'species_count_recorded', 'last_activity_date',
+       'days_since_last_activity', 'is_stale_14d', 'period_progress_pct', 'target_progress_pct',
+       'target_progress_basis', 'status_label', 'updated_at'].forEach(k => delete clone[k]);
+      return JSON.stringify(clone);
+    };
+
+    const newProjects = [];
+    const newActivities = [];
+    const conflicts = [];
+    let unchangedCount = 0;
+
+    incomingProjects.forEach(ip => {
+      if (!ip || !ip.id) return;
+      const existing = this.projects.find(p => p.id === ip.id);
+      if (!existing) {
+        newProjects.push(ip);
+      } else if (stripComputed(existing) === stripComputed(ip)) {
+        unchangedCount += 1;
+      } else {
+        const exTs = existing.updated_at || '';
+        const inTs = ip.updated_at || fallbackTs;
+        const recommended = (inTs && (!exTs || inTs >= exTs)) ? 'incoming' : 'existing';
+        conflicts.push({
+          type: 'project',
+          id: ip.id,
+          label: ip.title || existing.title || ip.id,
+          existing,
+          incoming: ip,
+          existingUpdatedAt: exTs || '기록 없음',
+          incomingUpdatedAt: inTs || '기록 없음',
+          recommended
+        });
+      }
+    });
+
+    incomingActivities.forEach(ia => {
+      if (!ia || !ia.id) return;
+      const normIn = this.normalizeActivity(ia);
+      const existing = this.activities.find(a => a.id === normIn.id);
+      if (!existing) {
+        newActivities.push(normIn);
+      } else if (stripComputed(existing) === stripComputed(normIn)) {
+        unchangedCount += 1;
+      } else {
+        const exTs = existing.updated_at || '';
+        const inTs = normIn.updated_at || fallbackTs;
+        const recommended = (inTs && (!exTs || inTs >= exTs)) ? 'incoming' : 'existing';
+        conflicts.push({
+          type: 'activity',
+          id: normIn.id,
+          label: `${normIn.date || ''} · ${normIn.project_title || normIn.project_id || normIn.id}`,
+          existing,
+          incoming: normIn,
+          existingUpdatedAt: exTs || '기록 없음',
+          incomingUpdatedAt: inTs || '기록 없음',
+          recommended
+        });
+      }
+    });
+
+    return {
+      sourceExportedAt: fallbackTs,
+      newProjects,
+      newActivities,
+      conflicts,
+      unchangedCount
+    };
+  }
+
+  /**
+   * 분석된 JSON 백업 병합 적용
+   */
+  applyJsonBackupImport(analysis, resolutions = {}) {
+    let addedProjects = 0;
+    let addedActivities = 0;
+    let updatedConflicts = 0;
+    let keptConflicts = 0;
+
+    (analysis.newProjects || []).forEach(np => {
+      if (!this.projects.some(p => p.id === np.id)) {
+        this.projects.unshift(Object.assign({}, np));
+        addedProjects += 1;
+      }
+    });
+
+    (analysis.newActivities || []).forEach(na => {
+      if (!this.activities.some(a => a.id === na.id)) {
+        this.activities.unshift(this.normalizeActivity(na));
+        addedActivities += 1;
+      }
+    });
+
+    (analysis.conflicts || []).forEach(c => {
+      const choice = resolutions[`${c.type}:${c.id}`] || c.recommended || 'existing';
+      if (choice === 'incoming') {
+        if (c.type === 'project') {
+          const idx = this.projects.findIndex(p => p.id === c.id);
+          if (idx >= 0) this.projects[idx] = Object.assign({}, this.projects[idx], c.incoming);
+        } else {
+          const idx = this.activities.findIndex(a => a.id === c.id);
+          if (idx >= 0) this.activities[idx] = this.normalizeActivity(Object.assign({}, this.activities[idx], c.incoming));
+        }
+        updatedConflicts += 1;
+      } else {
+        keptConflicts += 1;
+      }
+    });
+
+    this.saveProjects();
+    this.saveActivities();
+
+    return { addedProjects, addedActivities, updatedConflicts, keptConflicts };
   }
 
   exportDataJson(customYear = '2026') {

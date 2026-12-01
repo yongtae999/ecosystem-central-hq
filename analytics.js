@@ -194,6 +194,12 @@ class AnalyticsManager {
     const officialBranches = branches.filter(b => !b.is_hq);
     const ctx1 = document.getElementById('branchComparisonChart');
     if (!ctx1 || !officialBranches.length) return;
+    if (typeof Chart === 'undefined') {
+      if (ctx1.parentElement) {
+        ctx1.parentElement.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:0.74rem;color:#94a3b8;text-align:center;">차트 라이브러리(Chart.js)를 불러오지 못했습니다.<br>KPI·사업 목록·지부별 표·엑셀 출력은 정상 작동합니다.</div>';
+      }
+      return;
+    }
 
     if (this.branchChart) {
       this.branchChart.destroy();
@@ -388,6 +394,12 @@ class AnalyticsManager {
   renderSpeciesChart() {
     const ctx2 = document.getElementById('speciesDistributionChart');
     if (!ctx2) return;
+    if (typeof Chart === 'undefined') {
+      if (ctx2.parentElement) {
+        ctx2.parentElement.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:0.72rem;color:#94a3b8;">차트 라이브러리 미로드 (종별 합계는 사업 카드·엑셀에서 확인 가능)</div>';
+      }
+      return;
+    }
 
     if (this.speciesChart) {
       this.speciesChart.destroy();

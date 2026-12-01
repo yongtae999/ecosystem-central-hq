@@ -12,10 +12,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 1. Load Data via DataStore (LocalStorage + Seed JSON)
   const { branches, projects, activities } = await window.dataStore.loadInitialData();
 
-  // 2. Initialize Map Controller
+  // 2. Initialize Map Controller (지도 라이브러리 실패 시에도 KPI·사업목록·엑셀 정상 동작)
   const mapCtrl = new MapController('map-viewport');
   window.mapCtrl = mapCtrl;
-  mapCtrl.init(branches, projects);
+  try {
+    mapCtrl.init(branches, projects);
+  } catch (err) {
+    console.warn('MapController init error:', err);
+  }
 
   // 3. Initialize Branch & Project Manager
   const branchMgr = new BranchManager(mapCtrl);
@@ -27,10 +31,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     branchMgr.setBranchFilter(branchId);
   };
 
-  // 4. Initialize Analytics Manager
+  // 4. Initialize Analytics Manager (차트 라이브러리 실패 시에도 KPI·표·일지 정상 동작)
   const analyticsMgr = new AnalyticsManager();
   window.analyticsMgr = analyticsMgr;
-  analyticsMgr.init(branches, projects, activities);
+  try {
+    analyticsMgr.init(branches, projects, activities);
+  } catch (err) {
+    console.warn('AnalyticsManager init error:', err);
+  }
 
   // 5. Initialize Admin Modal Manager (New Project & Activity Log Form)
   const adminModal = new AdminModalManager(window.dataStore, mapCtrl, branchMgr, analyticsMgr);
@@ -198,6 +206,14 @@ function setupMobileNavigation(adminModal, mapCtrl, dataStore) {
       closeQuickSheet();
       dataStore.exportDataJson('2026');
       adminModal.showToast('✅ 전체 사업 및 일지 데이터가 JSON 백업 파일로 다운로드되었습니다.');
+    });
+  }
+
+  const btnImport = document.getElementById('mobile-action-import-json');
+  if (btnImport) {
+    btnImport.addEventListener('click', () => {
+      closeQuickSheet();
+      adminModal.openImportJsonModal();
     });
   }
 }
