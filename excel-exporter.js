@@ -182,7 +182,7 @@ class ExcelExporter {
       ['계약일', proj.contract_date || '미입력', ''],
       ['계약금액(원)', proj.contract_amount || '', proj.contract_tax_exempt ? '부가가치세 면세' : ''],
       ['계약방법', proj.contract_method || '미입력', proj.contract_method_needs_check ? '확인 필요' : (proj.contract_source || '')],
-      ['준공금액(원)', proj.completion_amount || '미입력', proj.completion_amount ? '준공신고서 기준' : ''],
+      ['준공금액(원)', proj.completion_amount || '미입력', proj.completion_amount ? (proj.completion_source || '준공신고서 기준') : ''],
       ['준공일', proj.completion_date || '미입력', ''],
       ['상태', proj.status === 'completed' ? '완료' : (proj.status === 'ongoing' ? '진행 중' : '대기'), ''],
       ['사업대상지 면적(㎡, 참고)', proj.site_area_m2 || '미입력', proj.site_area_m2 ? '진행률·달성도 산출 미반영' : ''],

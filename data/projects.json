@@ -22,6 +22,9 @@
     "contract_amount": 15000000,
     "contract_method": "수의계약",
     "contract_date": "2026-06-10",
+    "completion_amount": 15000000,
+    "completion_date": "2026-11-30",
+    "completion_source": "준공신고서·준공검사원(2026. 11. 30. 금강유역환경청 제출, '26-총무-332)",
     "site_area_m2": null,
     "target_area_m2": null,
     "legacy_total_area_m2": 162000,
@@ -34,7 +37,7 @@
       "Before/After 인터랙티브 슬라이더",
       "주간 활동일지 연동"
     ],
-    "desc": "천내리습지 1·2·3구간 생태계교란식물 제거 용역 (2026-06-10 ~ 2026-11-30, 9차 작업 완료)"
+    "desc": "천내리습지 1·2·3구간 생태계교란식물 제거 용역 (2026-06-10 ~ 2026-11-30, 9차 작업 완료 · 준공 15,000,000원)"
   },
   {
     "id": "proj-dcs-doowoong-02",
