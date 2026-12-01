@@ -116,11 +116,15 @@ class BranchManager {
       }
 
       const areaDisplay = hasProjects
-        ? `${(branch.total_work_area_m2 || 0).toLocaleString()} ㎡${branch.area_missing_count > 0 ? ` <small style="color:#fbbf24;">(미입력 ${branch.area_missing_count})</small>` : ''}`
+        ? `${(branch.confirmed_work_area_m2 || 0).toLocaleString()} ㎡${branch.unverified_work_area_m2 > 0 ? ` <small style="color:#fbbf24;">(확인 필요 ${branch.unverified_work_area_m2.toLocaleString()}㎡)</small>` : ''}`
         : '-';
       const harvestDisplay = hasProjects
         ? `${(branch.total_harvest_kg || 0).toLocaleString()} kg`
         : '-';
+
+      const branchWorkLabel = branch.unentered_work_count > 0
+        ? `작업 ${branch.total_work_count}회(실적 입력 ${branch.entered_work_count}회)`
+        : `작업 ${branch.total_work_count}회`;
 
       card.innerHTML = `
         <div class="branch-card-header">
@@ -138,12 +142,12 @@ class BranchManager {
           👤 ${branch.leader ? branch.leader : ''} ${branch.manager ? `· ${branch.manager}` : ''}
         </div>
         <div class="branch-stats-row">
-          <span>작업면적: <b>${areaDisplay}</b></span>
+          <span>확인 면적: <b>${areaDisplay}</b></span>
           <span>수거량: <b style="color: ${hasProjects ? '#34d399' : '#94a3b8'};">${harvestDisplay}</b></span>
         </div>
         ${hasProjects && branch.total_workers > 0 ? `
           <div style="font-size: 0.69rem; color: #94a3b8; margin-top: 3px;">
-            👥 연인원 ${branch.total_workers.toLocaleString()}명 · 작업 ${branch.total_work_count}회${branch.unentered_work_count > 0 ? ` <span style="color:#fbbf24;">(미입력 ${branch.unentered_work_count}건)</span>` : ''}
+            👥 연인원 ${branch.total_workers.toLocaleString()}명 · ${branchWorkLabel}
           </div>
         ` : ''}
         ${branch.dashboard_url ? `
@@ -229,17 +233,28 @@ class BranchManager {
         ? window.dataStore.formatProjectPeriod(proj)
         : (proj.period_start ? `${proj.period_start} ~ ${proj.period_end || ''}` : (proj.period || ''));
 
-      // Area & missing count
-      const areaText = `${(Number(proj.total_area_m2) || 0).toLocaleString()}㎡`;
-      const areaMissingBadge = proj.area_missing_count > 0
-        ? ` <span class="needs-check-badge subtle">면적 미입력 ${proj.area_missing_count}건</span>`
+      // Area display: 확인된 면적 vs 확인 필요 면적 분리
+      const confirmedAreaNum = Number(proj.confirmed_area_m2 ?? proj.total_area_m2) || 0;
+      const unverifiedAreaNum = Number(proj.unverified_area_m2) || 0;
+      const areaLineText = unverifiedAreaNum > 0
+        ? `확인된 면적 <b>${confirmedAreaNum.toLocaleString()}㎡</b> / <span style="color:#fbbf24;">확인 필요 <b>${unverifiedAreaNum.toLocaleString()}㎡</b></span>`
+        : `확인된 면적 <b>${confirmedAreaNum.toLocaleString()}㎡</b>`;
+
+      // Missing breakdown: 면적만 미입력 N건 / 실적 전체 미입력 N건
+      const missingParts = [];
+      if (proj.area_only_missing_count > 0) missingParts.push(`면적만 미입력 ${proj.area_only_missing_count}건`);
+      if (proj.unentered_work_count > 0) missingParts.push(`실적 전체 미입력 ${proj.unentered_work_count}건`);
+      const missingRowHtml = missingParts.length > 0
+        ? `<div class="project-sub-row"><span class="needs-check-badge">${missingParts.join(' / ')}</span></div>`
         : '';
 
       // Harvest & workers & work_count
       const harvestText = `${(Number(proj.total_harvest_kg) || 0).toLocaleString()}kg`;
       const workersText = proj.total_workers > 0 ? ` · 연인원 <b>${proj.total_workers.toLocaleString()}명</b>` : '';
-      const unenteredBadge = proj.unentered_work_count > 0
-        ? ` <span class="needs-check-badge">미입력 ${proj.unentered_work_count}건</span>`
+      const workCountText = proj.work_count > 0
+        ? (proj.unentered_work_count > 0
+            ? ` · 작업 ${proj.work_count}회(실적 입력 ${proj.entered_work_count}회)`
+            : ` · 작업 ${proj.work_count}회`)
         : '';
 
       // Species totals line (auto-rolled up)
@@ -289,8 +304,10 @@ class BranchManager {
         <div class="project-meta-row">
           <span style="color: ${proj.status === 'completed' ? '#38bdf8' : 'var(--accent-emerald)'}; font-weight: 700;">● ${proj.status_label}</span><br>
           📅 ${periodText} · 📍 ${proj.location_name}<br>
-          📊 실적: <b>${areaText}</b>${areaMissingBadge} / <b>${harvestText}</b>${workersText}${unenteredBadge}
+          📐 ${areaLineText}<br>
+          📊 수거 <b>${harvestText}</b>${workersText}${workCountText}
         </div>
+        ${missingRowHtml}
         ${speciesTotalsLine}
         ${contractLine}
         ${droneHtml}

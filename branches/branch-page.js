@@ -57,8 +57,9 @@ class BranchMonitorApp {
 
     this.projectsData.forEach(p => {
       const projActs = activeActs.filter(a => a.project_id === p.id);
-      let totalArea = 0;
-      let areaMissingCount = 0;
+      let confirmedArea = 0;
+      let unverifiedArea = 0;
+      let areaOnlyMissingCount = 0;
       let totalHarvest = 0;
       let totalWorkers = 0;
       let unenteredCount = 0;
@@ -68,10 +69,16 @@ class BranchMonitorApp {
         const isEmpty = this.isActivityUnentered(a);
         if (isEmpty) unenteredCount += 1;
 
-        if (a.area_m2 !== null && a.area_m2 !== undefined && a.area_m2 !== '' && !isNaN(Number(a.area_m2))) {
-          totalArea += Number(a.area_m2);
-        } else {
-          areaMissingCount += 1;
+        const hasArea = a.area_m2 !== null && a.area_m2 !== undefined && a.area_m2 !== '' && !isNaN(Number(a.area_m2));
+        if (hasArea) {
+          const areaVal = Number(a.area_m2);
+          if (a.needs_check === true || a.area_needs_check === true) {
+            unverifiedArea += areaVal;
+          } else {
+            confirmedArea += areaVal;
+          }
+        } else if (!isEmpty) {
+          areaOnlyMissingCount += 1;
         }
 
         if (a.worker_count !== null && a.worker_count !== undefined && a.worker_count !== '' && !isNaN(Number(a.worker_count))) {
@@ -97,11 +104,15 @@ class BranchMonitorApp {
         }
       });
 
-      p.total_area_m2 = totalArea;
-      p.area_missing_count = areaMissingCount;
+      p.confirmed_area_m2 = confirmedArea;
+      p.unverified_area_m2 = unverifiedArea;
+      p.total_area_m2 = confirmedArea;
+      p.area_only_missing_count = areaOnlyMissingCount;
+      p.area_missing_count = areaOnlyMissingCount + unenteredCount;
       p.total_harvest_kg = totalHarvest;
       p.total_workers = totalWorkers;
       p.work_count = projActs.length;
+      p.entered_work_count = projActs.length - unenteredCount;
       p.unentered_work_count = unenteredCount;
       p.species_totals = speciesTotals;
     });
@@ -314,21 +325,26 @@ class BranchMonitorApp {
       countEl.textContent = `진행 ${ongoingCount} · 완료 ${completedCount} (총 ${this.projectsData.length}건)`;
     }
 
-    const totalArea = this.projectsData.reduce((acc, p) => acc + (Number(p.total_area_m2) || 0), 0);
-    const totalAreaMissing = this.projectsData.reduce((acc, p) => acc + (Number(p.area_missing_count) || 0), 0);
+    const confirmedArea = this.projectsData.reduce((acc, p) => acc + (Number(p.confirmed_area_m2) || 0), 0);
+    const unverifiedArea = this.projectsData.reduce((acc, p) => acc + (Number(p.unverified_area_m2) || 0), 0);
     const areaEl = document.getElementById('stat-total-area');
     if (areaEl) {
-      areaEl.textContent = totalAreaMissing > 0
-        ? `${totalArea.toLocaleString()} ㎡ (미입력 ${totalAreaMissing}건)`
-        : `${totalArea.toLocaleString()} ㎡`;
+      areaEl.textContent = unverifiedArea > 0
+        ? `확인 ${confirmedArea.toLocaleString()} ㎡ / 확인 필요 ${unverifiedArea.toLocaleString()} ㎡`
+        : `${confirmedArea.toLocaleString()} ㎡`;
     }
 
     const totalHarvest = this.projectsData.reduce((acc, p) => acc + (Number(p.total_harvest_kg) || 0), 0);
     const totalWorkers = this.projectsData.reduce((acc, p) => acc + (Number(p.total_workers) || 0), 0);
+    const totalWorks = this.projectsData.reduce((acc, p) => acc + (Number(p.work_count) || 0), 0);
+    const enteredWorks = this.projectsData.reduce((acc, p) => acc + (Number(p.entered_work_count) || 0), 0);
     const harvestEl = document.getElementById('stat-total-harvest');
     if (harvestEl) {
+      const workSuffix = totalWorks > 0
+        ? (enteredWorks < totalWorks ? ` · 작업 ${totalWorks}회(실적 입력 ${enteredWorks}회)` : ` · 작업 ${totalWorks}회`)
+        : '';
       harvestEl.textContent = totalWorkers > 0
-        ? `${totalHarvest.toLocaleString()} kg (연인원 ${totalWorkers}명)`
+        ? `${totalHarvest.toLocaleString()} kg (연인원 ${totalWorkers}명${workSuffix})`
         : `${totalHarvest.toLocaleString()} kg`;
     }
   }
@@ -354,8 +370,22 @@ class BranchMonitorApp {
     container.innerHTML = this.projectsData.map(p => {
       const periodText = p.period_start ? `${p.period_start} ~ ${p.period_end || ''}` : (p.period || '');
       const statusText = p.status === 'completed' ? '완료' : (p.status === 'ongoing' ? '진행 중' : '대기');
-      const areaMissing = p.area_missing_count > 0 ? ` (면적 미입력 ${p.area_missing_count}건)` : '';
-      const unentered = p.unentered_work_count > 0 ? ` · 미입력 ${p.unentered_work_count}건` : '';
+      const confirmedAreaNum = Number(p.confirmed_area_m2 ?? p.total_area_m2) || 0;
+      const unverifiedAreaNum = Number(p.unverified_area_m2) || 0;
+      const areaLine = unverifiedAreaNum > 0
+        ? `확인된 면적 ${confirmedAreaNum.toLocaleString()}㎡ / <span style="color:#fbbf24;">확인 필요 ${unverifiedAreaNum.toLocaleString()}㎡</span>`
+        : `확인된 면적 ${confirmedAreaNum.toLocaleString()}㎡`;
+      const missingParts = [];
+      if (p.area_only_missing_count > 0) missingParts.push(`면적만 미입력 ${p.area_only_missing_count}건`);
+      if (p.unentered_work_count > 0) missingParts.push(`실적 전체 미입력 ${p.unentered_work_count}건`);
+      const missingLine = missingParts.length > 0
+        ? `<div style="font-size:0.69rem; color:#fbbf24; margin-bottom:4px;">⚠️ ${missingParts.join(' / ')}</div>`
+        : '';
+      const workLabel = p.work_count > 0
+        ? (p.unentered_work_count > 0
+            ? ` · 작업 ${p.work_count}회(실적 입력 ${p.entered_work_count}회)`
+            : ` · 작업 ${p.work_count}회`)
+        : '';
       const checkTag = p.needs_check
         ? `<span style="display:inline-block; margin-left:4px; padding:1px 5px; border-radius:4px; background:rgba(245,158,11,0.18); color:#fbbf24; font-size:0.65rem; font-weight:700;">${p.needs_check_label || '확인 필요'}</span>`
         : '';
@@ -371,7 +401,9 @@ class BranchMonitorApp {
           <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 2px;">기간: ${periodText}</div>
           <div style="font-size: 0.72rem; color: #cbd5e1; margin-bottom: 4px;">위치: ${p.location_name}</div>
           <div style="font-size: 0.72rem; color: #f59e0b; margin-bottom: 4px;">대상종: ${Array.isArray(p.target_species) ? p.target_species.join(', ') : p.target_species || '교란생물'}</div>
-          <div style="font-size: 0.74rem; font-weight: 700; color: #38bdf8; margin-bottom: 4px;">실적: ${(Number(p.total_area_m2) || 0).toLocaleString()}㎡${areaMissing} / ${(Number(p.total_harvest_kg) || 0).toLocaleString()}kg · 연인원 ${p.total_workers || 0}명${unentered}</div>
+          <div style="font-size: 0.74rem; font-weight: 700; color: #38bdf8; margin-bottom: 2px;">📐 ${areaLine}</div>
+          <div style="font-size: 0.74rem; font-weight: 700; color: #34d399; margin-bottom: 4px;">📊 수거 ${(Number(p.total_harvest_kg) || 0).toLocaleString()}kg · 연인원 ${p.total_workers || 0}명${workLabel}</div>
+          ${missingLine}
           ${spLine}
           ${p.live_dashboard_url ? `<a href="${p.live_dashboard_url}" target="_blank" class="btn-tactical primary" style="width: 100%; justify-content: center; font-size: 0.72rem;" onclick="event.stopPropagation();">🚀 3D 드론 정사영상 열기</a>` : ''}
         </div>
@@ -606,13 +638,18 @@ class BranchMonitorApp {
         </svg>
       `;
 
-      const areaMissingNote = p.area_missing_count > 0 ? ` (면적 미입력 ${p.area_missing_count}건)` : '';
+      const confirmedArea = Number(p.confirmed_area_m2 ?? p.total_area_m2) || 0;
+      const unverifiedArea = Number(p.unverified_area_m2) || 0;
+      const areaSummary = unverifiedArea > 0
+        ? `확인된 면적 ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
+        : `확인된 면적 ${confirmedArea.toLocaleString()}㎡`;
       const projectPopup = new maplibregl.Popup({ offset: [0, -60], closeButton: false, closeOnClick: false }).setHTML(`
         <div style="color: #0f172a; padding: 6px; font-family: Pretendard, sans-serif; max-width: 240px;">
           <b style="color: #059669; font-size: 0.88rem;">🌿 ${p.title}</b>
           <div style="font-size: 0.74rem; margin-top: 4px; color: #334155;">📍 위치: ${p.location_name}</div>
           <div style="font-size: 0.72rem; color: #d97706; margin-top: 2px;">🎯 대상종: ${Array.isArray(p.target_species) ? p.target_species.join(', ') : p.target_species}</div>
-          <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700; margin-top: 4px;">📊 실적: ${(Number(p.total_area_m2) || 0).toLocaleString()}㎡${areaMissingNote} / ${(Number(p.total_harvest_kg) || 0).toLocaleString()}kg</div>
+          <div style="font-size: 0.72rem; color: #0284c7; font-weight: 700; margin-top: 4px;">📐 ${areaSummary}</div>
+          <div style="font-size: 0.72rem; color: #059669; font-weight: 700; margin-top: 2px;">📊 수거 ${(Number(p.total_harvest_kg) || 0).toLocaleString()}kg</div>
           ${p.live_dashboard_url ? `<a href="${p.live_dashboard_url}" target="_blank" style="display: inline-block; margin-top: 6px; padding: 4px 8px; background: #0284c7; color: #fff; font-size: 0.72rem; font-weight: 700; text-decoration: none; border-radius: 4px; width: 100%; text-align: center; box-sizing: border-box;">🚀 3D 드론 정사영상 열기</a>` : ''}
         </div>
       `);

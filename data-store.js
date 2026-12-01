@@ -411,8 +411,9 @@ class DataStore {
     this.projects.forEach(p => {
       const projActs = activeActivities.filter(a => a.project_id === p.id);
 
-      let totalArea = 0;
-      let areaMissingCount = 0;
+      let confirmedArea = 0;
+      let unverifiedArea = 0;
+      let areaOnlyMissingCount = 0;
       let totalHarvest = 0;
       let totalWorkers = 0;
       let unenteredCount = 0;
@@ -428,18 +429,25 @@ class DataStore {
           needsCheckActsCount += 1;
         }
 
-        // 면적이 비어 있으면 합계에서 빼고 미입력 건수 카운트
-        if (a.area_m2 !== null && a.area_m2 !== undefined && a.area_m2 !== '' && !isNaN(Number(a.area_m2))) {
-          totalArea += Number(a.area_m2);
-        } else {
-          areaMissingCount += 1;
+        // 면적 집계: needs_check === true(또는 area_needs_check === true)인 면적은 확정 누계에서 제외하고 별도 집계
+        const hasArea = a.area_m2 !== null && a.area_m2 !== undefined && a.area_m2 !== '' && !isNaN(Number(a.area_m2));
+        if (hasArea) {
+          const areaVal = Number(a.area_m2);
+          if (a.needs_check === true || a.area_needs_check === true) {
+            unverifiedArea += areaVal;
+          } else {
+            confirmedArea += areaVal;
+          }
+        } else if (!isEmpty) {
+          // 실적은 입력되었으나 면적만 비어 있는 건수
+          areaOnlyMissingCount += 1;
         }
 
         if (a.worker_count !== null && a.worker_count !== undefined && a.worker_count !== '' && !isNaN(Number(a.worker_count))) {
           totalWorkers += Number(a.worker_count);
         }
 
-        // 수거량: species_results 합계 우선
+        // 수거량: species_results 합계 우선 (기존과 동일하게 유지)
         if (Array.isArray(a.species_results) && a.species_results.length > 0) {
           let actHarvest = 0;
           a.species_results.forEach(sr => {
@@ -463,8 +471,12 @@ class DataStore {
       const workCount = projActs.length;
       const enteredCount = workCount - unenteredCount;
 
-      p.total_area_m2 = totalArea;
-      p.area_missing_count = areaMissingCount;
+      // total_area_m2는 확인된 확정 면적만 반영, 확인 필요 면적은 unverified_area_m2로 분리
+      p.confirmed_area_m2 = confirmedArea;
+      p.unverified_area_m2 = unverifiedArea;
+      p.total_area_m2 = confirmedArea;
+      p.area_only_missing_count = areaOnlyMissingCount;
+      p.area_missing_count = areaOnlyMissingCount + unenteredCount;
       p.total_harvest_kg = totalHarvest;
       p.total_workers = totalWorkers;
       p.work_count = workCount;
@@ -477,9 +489,13 @@ class DataStore {
       // status_label 자동 생성
       if (workCount > 0) {
         const stateWord = p.status === 'completed' ? '완료' : '진행';
-        const areaText = totalArea > 0 ? `${totalArea.toLocaleString()}㎡` : '면적 미입력';
-        const missingNote = unenteredCount > 0 ? ` (미입력 ${unenteredCount}건)` : '';
-        p.status_label = `${workCount}차 작업 ${stateWord}, 누적 ${areaText} / ${totalHarvest.toLocaleString()}kg${missingNote}`;
+        const areaText = unverifiedArea > 0
+          ? `확인된 면적 ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
+          : `확인된 면적 ${confirmedArea.toLocaleString()}㎡`;
+        const workCountText = unenteredCount > 0
+          ? `작업 ${workCount}회(실적 입력 ${enteredCount}회) ${stateWord}`
+          : `${workCount}차 작업 ${stateWord}`;
+        p.status_label = `${workCountText}, ${areaText} · 수거 ${totalHarvest.toLocaleString()}kg`;
       } else {
         if (p.status === 'pending') {
           p.status_label = '미실시 (작업 준비 대기)';
@@ -498,11 +514,15 @@ class DataStore {
       b.completed_projects_count = 0;
       b.pending_projects_count = 0;
       b.total_projects_count = 0;
+      b.confirmed_work_area_m2 = 0;
+      b.unverified_work_area_m2 = 0;
       b.total_work_area_m2 = 0;
+      b.area_only_missing_count = 0;
       b.area_missing_count = 0;
       b.total_harvest_kg = 0;
       b.total_workers = 0;
       b.total_work_count = 0;
+      b.entered_work_count = 0;
       b.unentered_work_count = 0;
       if (!b.is_hq) {
         b.status = 'standby';
@@ -522,11 +542,15 @@ class DataStore {
           b.pending_projects_count += 1;
         }
 
-        b.total_work_area_m2 += (Number(p.total_area_m2) || 0);
+        b.confirmed_work_area_m2 += (Number(p.confirmed_area_m2) || 0);
+        b.unverified_work_area_m2 += (Number(p.unverified_area_m2) || 0);
+        b.total_work_area_m2 += (Number(p.confirmed_area_m2) || 0);
+        b.area_only_missing_count += (Number(p.area_only_missing_count) || 0);
         b.area_missing_count += (Number(p.area_missing_count) || 0);
         b.total_harvest_kg += (Number(p.total_harvest_kg) || 0);
         b.total_workers += (Number(p.total_workers) || 0);
         b.total_work_count += (Number(p.work_count) || 0);
+        b.entered_work_count += (Number(p.entered_work_count) || 0);
         b.unentered_work_count += (Number(p.unentered_work_count) || 0);
       }
     });
@@ -551,27 +575,42 @@ class DataStore {
     const nonHq = this.branches.filter(b => !b.is_hq);
     const activeActivities = this.getActiveActivities();
 
-    let totalArea = 0;
+    let confirmedArea = 0;
+    let unverifiedArea = 0;
+    let areaOnlyMissingCount = 0;
     let areaMissingCount = 0;
     let totalHarvest = 0;
     let totalWorkers = 0;
     let totalWorkCount = 0;
+    let enteredWorkCount = 0;
     let unenteredCount = 0;
     let ongoingProjectsCount = 0;
     let completedProjectsCount = 0;
     let pendingProjectsCount = 0;
+    const unverifiedOngoingBranchSet = new Set();
 
     this.projects.forEach(p => {
-      totalArea += (Number(p.total_area_m2) || 0);
+      confirmedArea += (Number(p.confirmed_area_m2) || 0);
+      unverifiedArea += (Number(p.unverified_area_m2) || 0);
+      areaOnlyMissingCount += (Number(p.area_only_missing_count) || 0);
       areaMissingCount += (Number(p.area_missing_count) || 0);
       totalHarvest += (Number(p.total_harvest_kg) || 0);
       totalWorkers += (Number(p.total_workers) || 0);
       totalWorkCount += (Number(p.work_count) || 0);
+      enteredWorkCount += (Number(p.entered_work_count) || 0);
       unenteredCount += (Number(p.unentered_work_count) || 0);
 
-      if (p.status === 'ongoing') ongoingProjectsCount += 1;
-      else if (p.status === 'completed') completedProjectsCount += 1;
-      else pendingProjectsCount += 1;
+      if (p.status === 'ongoing') {
+        ongoingProjectsCount += 1;
+        if (p.needs_check) {
+          const br = this.branches.find(b => b.id === p.branch_id);
+          unverifiedOngoingBranchSet.add(br ? br.short_name : (p.branch_name || '지부'));
+        }
+      } else if (p.status === 'completed') {
+        completedProjectsCount += 1;
+      } else {
+        pendingProjectsCount += 1;
+      }
     });
 
     // 종별 수거량 합산 (실적이 0보다 큰 종만 포함, 미입력 건수 별도 집계)
@@ -596,13 +635,18 @@ class DataStore {
     const ongoingBranchesCount = nonHq.filter(b => b.status === 'ongoing').length;
     const completedBranchesCount = nonHq.filter(b => b.status === 'completed').length;
     const standbyBranchesCount = nonHq.filter(b => b.status === 'standby').length;
+    const unverifiedOngoingBranches = Array.from(unverifiedOngoingBranchSet);
 
     return {
-      totalArea,
+      confirmedArea,
+      unverifiedArea,
+      totalArea: confirmedArea,
+      areaOnlyMissingCount,
       areaMissingCount,
       totalHarvest,
       totalWorkers,
       totalWorkCount,
+      enteredWorkCount,
       unenteredCount,
       ongoingProjectsCount,
       completedProjectsCount,
@@ -611,6 +655,7 @@ class DataStore {
       ongoingBranchesCount,
       completedBranchesCount,
       standbyBranchesCount,
+      unverifiedOngoingBranches,
       speciesTotals,
       speciesUnenteredCount
     };

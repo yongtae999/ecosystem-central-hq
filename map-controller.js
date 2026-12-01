@@ -364,7 +364,15 @@ class MapController {
       element.id = `marker-${proj.id}`;
       element.title = `${proj.title} [${proj.location_name}]`;
 
-      const areaMissingNote = proj.area_missing_count > 0 ? ` (면적 미입력 ${proj.area_missing_count}건)` : '';
+      const confirmedArea = Number(proj.confirmed_area_m2 ?? proj.total_area_m2) || 0;
+      const unverifiedArea = Number(proj.unverified_area_m2) || 0;
+      const areaSummaryText = unverifiedArea > 0
+        ? `확인된 면적 ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
+        : `확인된 면적 ${confirmedArea.toLocaleString()}㎡`;
+      const missingParts = [];
+      if (proj.area_only_missing_count > 0) missingParts.push(`면적만 미입력 ${proj.area_only_missing_count}건`);
+      if (proj.unentered_work_count > 0) missingParts.push(`실적 전체 미입력 ${proj.unentered_work_count}건`);
+      const missingLine = missingParts.length > 0 ? `<div style="font-size: 0.7rem; color: #fbbf24; margin-bottom: 4px;">⚠️ ${missingParts.join(' / ')}</div>` : '';
       const checkNote = proj.needs_check ? `<div style="font-size: 0.72rem; color: #fbbf24; font-weight: 700; margin-bottom: 3px;">⚠️ ${proj.needs_check_label || '확인 필요'}</div>` : '';
       const popup = new maplibregl.Popup({ offset: [0, -60], closeButton: false, closeOnClick: false })
         .setHTML(`
@@ -374,7 +382,9 @@ class MapController {
             <div style="font-size: 0.74rem; color: #94a3b8; margin-bottom: 3px;">발주처: ${proj.client} (${proj.organizer || ''})</div>
             ${proj.target_species && proj.target_species.length ? `<div style="font-size: 0.73rem; color: #fbbf24; margin-bottom: 3px;">🎯 대상종: <b>${proj.target_species.join(', ')}</b></div>` : ''}
             <div style="font-size: 0.74rem; color: #cbd5e1; margin-bottom: 4px;">📍 위치: ${proj.location_name}</div>
-            <div style="font-size: 0.75rem; font-weight: 700; color: #38bdf8; margin-bottom: 6px;">실적: ${(Number(proj.total_area_m2) || 0).toLocaleString()}㎡${areaMissingNote} / ${(Number(proj.total_harvest_kg) || 0).toLocaleString()}kg${proj.total_workers ? ` · 연인원 ${proj.total_workers}명` : ''}</div>
+            <div style="font-size: 0.74rem; font-weight: 700; color: #38bdf8; margin-bottom: 3px;">📐 ${areaSummaryText}</div>
+            <div style="font-size: 0.74rem; font-weight: 700; color: #34d399; margin-bottom: 4px;">📊 수거 ${(Number(proj.total_harvest_kg) || 0).toLocaleString()}kg${proj.total_workers ? ` · 연인원 ${proj.total_workers}명` : ''}</div>
+            ${missingLine}
             <div style="display: flex; gap: 6px; margin-top: 6px;">
               <button type="button" onclick="window.adminModal.openEditProjectModal('${proj.id}')" style="flex: 1; text-align: center; font-size: 0.72rem; font-weight: 700; color: #38bdf8; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); padding: 5px 8px; border-radius: 4px; cursor: pointer;">
                 ✏️ 사업 수정

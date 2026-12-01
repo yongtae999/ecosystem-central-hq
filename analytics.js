@@ -44,11 +44,13 @@ class AnalyticsManager {
     const summary = window.dataStore
       ? window.dataStore.getNationalSummary()
       : {
-          totalArea: 0,
-          areaMissingCount: 0,
+          confirmedArea: 0,
+          unverifiedArea: 0,
+          areaOnlyMissingCount: 0,
           totalHarvest: 0,
           totalWorkers: 0,
           totalWorkCount: 0,
+          enteredWorkCount: 0,
           unenteredCount: 0,
           ongoingProjectsCount: 0,
           completedProjectsCount: 0,
@@ -56,7 +58,8 @@ class AnalyticsManager {
           totalProjectsCount: this.projectsData.length,
           ongoingBranchesCount: 0,
           completedBranchesCount: 0,
-          standbyBranchesCount: 9
+          standbyBranchesCount: 9,
+          unverifiedOngoingBranches: []
         };
 
     const totalAreaEl = document.getElementById('kpi-total-area');
@@ -66,30 +69,59 @@ class AnalyticsManager {
     const activeProjectsEl = document.getElementById('kpi-active-projects');
     const completedProjectsNoteEl = document.getElementById('kpi-completed-projects-note');
     const activeBranchesEl = document.getElementById('kpi-active-branches');
+    const activeBranchesNoteEl = document.getElementById('kpi-active-branches-note');
 
-    if (totalAreaEl) totalAreaEl.textContent = summary.totalArea.toLocaleString();
+    // 1. 면적 KPI 분리: 확인된 면적 332,000㎡ / 확인 필요 7,500㎡ + 면적만 미입력 / 실적 전체 미입력
+    if (totalAreaEl) {
+      totalAreaEl.textContent = `확인된 면적 ${summary.confirmedArea.toLocaleString()}`;
+    }
     if (areaNoteEl) {
-      areaNoteEl.textContent = summary.areaMissingCount > 0
-        ? `면적 미입력 ${summary.areaMissingCount}건`
-        : '전 회차 면적 입력 완료';
-      areaNoteEl.className = summary.areaMissingCount > 0 ? 'kpi-sub-note warn' : 'kpi-sub-note';
+      const parts = [];
+      if (summary.unverifiedArea > 0) {
+        parts.push(`확인 필요 ${summary.unverifiedArea.toLocaleString()}㎡`);
+      }
+      const missingParts = [];
+      if (summary.areaOnlyMissingCount > 0) missingParts.push(`면적만 미입력 ${summary.areaOnlyMissingCount}건`);
+      if (summary.unenteredCount > 0) missingParts.push(`실적 전체 미입력 ${summary.unenteredCount}건`);
+      if (missingParts.length > 0) {
+        parts.push(missingParts.join(' / '));
+      }
+      areaNoteEl.textContent = parts.length > 0 ? parts.join(' · ') : '전 회차 면적 확인 완료';
+      areaNoteEl.className = parts.length > 0 ? 'kpi-sub-note warn' : 'kpi-sub-note';
     }
 
+    // 2. 수거량·연인원·작업 횟수 (작업 22회(실적 입력 20회))
     if (totalHarvestEl) totalHarvestEl.textContent = summary.totalHarvest.toLocaleString();
     if (harvestNoteEl) {
-      const unenteredText = summary.unenteredCount > 0 ? ` · 미입력 ${summary.unenteredCount}건` : '';
-      harvestNoteEl.textContent = `연인원 ${summary.totalWorkers.toLocaleString()}명 · 작업 ${summary.totalWorkCount}회${unenteredText}`;
+      const workLabel = summary.unenteredCount > 0
+        ? `작업 ${summary.totalWorkCount}회(실적 입력 ${summary.enteredWorkCount}회)`
+        : `작업 ${summary.totalWorkCount}회`;
+      harvestNoteEl.textContent = `연인원 ${summary.totalWorkers.toLocaleString()}명 · ${workLabel}`;
       harvestNoteEl.className = summary.unenteredCount > 0 ? 'kpi-sub-note warn' : 'kpi-sub-note';
     }
+
+    // 3. 진행 중 사업 수 + 전북 확인 필요 포함 표시
+    const unverifiedBranchText = (summary.unverifiedOngoingBranches && summary.unverifiedOngoingBranches.length > 0)
+      ? `${summary.unverifiedOngoingBranches.join('·')} 확인 필요 포함`
+      : '';
 
     if (activeProjectsEl) activeProjectsEl.textContent = summary.ongoingProjectsCount;
     if (completedProjectsNoteEl) {
       const pendingPart = summary.pendingProjectsCount > 0 ? ` · 대기 ${summary.pendingProjectsCount}건` : '';
-      completedProjectsNoteEl.textContent = `완료 ${summary.completedProjectsCount}건${pendingPart} (연간 총 ${summary.totalProjectsCount}건)`;
+      const baseText = `완료 ${summary.completedProjectsCount}건${pendingPart} (연간 총 ${summary.totalProjectsCount}건)`;
+      completedProjectsNoteEl.innerHTML = unverifiedBranchText
+        ? `${baseText}<br><span class="needs-check-badge" style="margin-top:3px;">${unverifiedBranchText}</span>`
+        : baseText;
     }
 
+    // 4. 전국 지부 가동 현황 + 전북 확인 필요 포함 표시
     if (activeBranchesEl) {
       activeBranchesEl.textContent = `진행 ${summary.ongoingBranchesCount} · 완료 ${summary.completedBranchesCount} · 대기 ${summary.standbyBranchesCount}개 지부`;
+    }
+    if (activeBranchesNoteEl) {
+      activeBranchesNoteEl.innerHTML = unverifiedBranchText
+        ? `<span class="needs-check-badge">${unverifiedBranchText}</span>`
+        : '';
     }
   }
 
@@ -274,8 +306,8 @@ class AnalyticsManager {
                 const rawHarvest = harvestData[idx] || 0;
                 const b = officialBranches[idx];
                 if (dsLabel.includes('면적')) {
-                  const miss = b && b.area_missing_count > 0 ? ` (면적 미입력 ${b.area_missing_count}건)` : '';
-                  return `작업면적: ${rawArea.toLocaleString()} ㎡${miss}`;
+                  const unv = b && b.unverified_work_area_m2 > 0 ? ` / 확인 필요 ${b.unverified_work_area_m2.toLocaleString()}㎡` : '';
+                  return `확인된 면적: ${rawArea.toLocaleString()} ㎡${unv}`;
                 } else {
                   return `수거량: ${rawHarvest.toLocaleString()} kg`;
                 }
