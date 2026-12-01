@@ -19,6 +19,110 @@ class AdminModalManager {
     this.bindFormEvents();
     this.bindPhotoUploader();
     this.bindYearRollover();
+    this.renderLegacyV5Banner();
+  }
+
+  renderLegacyV5Banner() {
+    const banner = document.getElementById('legacy-v5-banner');
+    const countSpan = document.getElementById('legacy-v5-count');
+    if (!banner || !countSpan) return;
+
+    const count = this.ds.getLegacyV5Count();
+    if (count > 0) {
+      countSpan.textContent = count;
+      banner.style.display = 'flex';
+    } else {
+      banner.style.display = 'none';
+    }
+  }
+
+  openLegacyV5Modal() {
+    const modal = document.getElementById('modal-legacy-v5');
+    if (!modal) return;
+    this.renderLegacyV5ModalList();
+    modal.classList.add('active');
+  }
+
+  renderLegacyV5ModalList() {
+    const container = document.getElementById('legacy-v5-list-container');
+    if (!container) return;
+
+    const projs = this.ds.legacyV5Candidates.projects || [];
+    const acts = this.ds.legacyV5Candidates.activities || [];
+
+    if (projs.length === 0 && acts.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center; padding: 24px; color: #94a3b8; font-size: 0.8rem;">
+          가져올 이전 로컬 자료(v5)가 남아 있지 않습니다.
+        </div>
+      `;
+      this.renderLegacyV5Banner();
+      return;
+    }
+
+    let html = '';
+    if (projs.length > 0) {
+      html += `<div style="font-size:0.78rem; font-weight:700; color:#38bdf8; margin-bottom:6px;">📁 이전 로컬 사업 (${projs.length}건)</div>`;
+      html += projs.map(p => `
+        <div class="legacy-item-row">
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:0.8rem; font-weight:700; color:#f8fafc;">${p.title || p.id}</div>
+            <div style="font-size:0.71rem; color:#94a3b8;">${p.branch_name || p.branch_id || ''} · ID: ${p.id}</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-tactical emerald" style="padding:4px 8px; font-size:0.72rem;" onclick="window.adminModal.handleImportLegacyV5('projects', '${p.id}')">가져오기</button>
+            <button type="button" class="btn-tactical secondary" style="padding:4px 8px; font-size:0.72rem;" onclick="window.adminModal.handleDismissLegacyV5('projects', '${p.id}')">제외</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    if (acts.length > 0) {
+      html += `<div style="font-size:0.78rem; font-weight:700; color:#34d399; margin:12px 0 6px;">📋 이전 로컬 작업일지 (${acts.length}건)</div>`;
+      html += acts.map(a => `
+        <div class="legacy-item-row ${a.deleted ? 'is-deleted' : ''}">
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:0.78rem; font-weight:700; color:#f8fafc;">
+              ${a.date || '일자 미상'} · ${a.project_title || a.project_id || a.id}
+              ${a.deleted ? '<span class="needs-check-badge" style="margin-left:6px;">deleted: true (구 필터 대상)</span>' : ''}
+            </div>
+            <div style="font-size:0.71rem; color:#94a3b8;">
+              ${a.work_type || ''} · 면적 ${a.area_m2 ?? '미입력'}㎡ · 수거 ${a.harvest_kg ?? '미입력'}kg · ID: ${a.id}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-tactical emerald" style="padding:4px 8px; font-size:0.72rem;" onclick="window.adminModal.handleImportLegacyV5('activities', '${a.id}')">가져오기</button>
+            <button type="button" class="btn-tactical secondary" style="padding:4px 8px; font-size:0.72rem;" onclick="window.adminModal.handleDismissLegacyV5('activities', '${a.id}')">제외</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    container.innerHTML = html;
+    this.renderLegacyV5Banner();
+  }
+
+  handleImportLegacyV5(type, id) {
+    if (type === 'projects') {
+      const item = this.ds.importLegacyV5Project(id);
+      if (item) this.showToast(`✅ 이전 로컬 사업 '${item.title || id}'을(를) 가져왔습니다.`);
+    } else if (type === 'activities') {
+      const item = this.ds.importLegacyV5Activity(id);
+      if (item) {
+        const msg = item.deleted
+          ? `ℹ️ '${id}' 항목을 deleted: true 상태로 가져왔습니다 (집계 제외).`
+          : `✅ 이전 로컬 작업일지 '${item.date || id}'을(를) 가져와 자동 합산했습니다.`;
+        this.showToast(msg);
+      }
+    }
+    this.refreshAllUI();
+    this.renderLegacyV5ModalList();
+  }
+
+  handleDismissLegacyV5(type, id) {
+    this.ds.dismissLegacyV5Item(type, id);
+    this.renderLegacyV5ModalList();
+    this.showToast(`ℹ️ '${id}' 항목을 가져오기 목록에서 제외했습니다 (원본 v5 키는 유지됨).`);
   }
 
   bindButtons() {
@@ -54,7 +158,7 @@ class AdminModalManager {
       });
     }
 
-    // 5. Open Cloud Sync Status Modal
+    // 5. Open Storage / Cloud Sync Status Modal
     const statusPill = document.getElementById('header-live-sync-pill');
     if (statusPill) {
       statusPill.style.cursor = 'pointer';
@@ -65,28 +169,41 @@ class AdminModalManager {
           const statAct = document.getElementById('cloud-stat-activities');
           const statTime = document.getElementById('cloud-stat-time');
           if (statProj) statProj.textContent = `${this.ds.projects.length}건`;
-          if (statAct) statAct.textContent = `${this.ds.activities.length}건`;
-          if (statTime && window.cloudSync && window.cloudSync.lastSyncTime) {
-            statTime.textContent = window.cloudSync.lastSyncTime.toLocaleTimeString('ko-KR');
+          if (statAct) statAct.textContent = `${this.ds.getActiveActivities().length}건`;
+          if (statTime) {
+            statTime.textContent = (window.cloudSync && window.cloudSync.lastSyncTime)
+              ? window.cloudSync.lastSyncTime.toLocaleTimeString('ko-KR')
+              : '로컬 저장 모드 (클라우드 미연동)';
           }
           modal.classList.add('active');
         }
       });
     }
 
-    // 6. Force Cloud Sync Push Button
+    // 5b. Open Legacy v5 Review Modal
+    const btnOpenLegacyV5 = document.getElementById('btn-open-legacy-v5-modal');
+    if (btnOpenLegacyV5) {
+      btnOpenLegacyV5.addEventListener('click', () => this.openLegacyV5Modal());
+    }
+
+    // 6. Export / Same-PC Sync Button inside Storage Modal
     const btnForceSync = document.getElementById('btn-force-cloud-sync');
     if (btnForceSync) {
       btnForceSync.addEventListener('click', async () => {
-        if (window.cloudSync) {
+        if (window.cloudSync && window.cloudSync.status === 'connected') {
           btnForceSync.disabled = true;
-          btnForceSync.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>전국 클라우드 동기화 전송 중...</span>';
+          btnForceSync.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>클라우드 동기화 전송 중...</span>';
           await window.cloudSync.syncAll(this.ds.projects, this.ds.activities);
           setTimeout(() => {
             btnForceSync.disabled = false;
-            btnForceSync.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> <span>전국 클라우드 DB 즉시 전체 동기화</span>';
-            this.showToast('🚀 전국 9개 지부 및 본부에 최신 데이터가 성공적으로 일괄 동기화되었습니다!');
-          }, 800);
+            btnForceSync.innerHTML = '<i class="fa-solid fa-download"></i> <span>JSON 백업 파일 내보내기 (공유용)</span>';
+            this.showToast('✅ 클라우드 DB 일괄 동기화가 완료되었습니다.');
+          }, 600);
+        } else {
+          const yearSelect = document.getElementById('year-dropdown-select');
+          const yr = yearSelect ? yearSelect.value : '2026';
+          this.ds.exportDataJson(yr);
+          this.showToast('💾 로컬 저장 모드입니다. 공유용 JSON 백업 파일을 다운로드했습니다.');
         }
       });
     }
@@ -575,6 +692,7 @@ class AdminModalManager {
       return;
     }
 
+    const periodParts = period.split('~').map(s => s.trim().replace(/\./g, '-'));
     const newProject = {
       branch_id: branchId,
       branch_name: branch.name,
@@ -582,18 +700,17 @@ class AdminModalManager {
       client: client || '기후부',
       organizer: `(사)야생생물관리협회 ${branch.short_name}`,
       status: 'ongoing',
-      status_label: '신규 사업 착수',
+      status_label: '',
       target_species: species.length ? species : ['가시박'],
       location_name: locName || `${branch.short_name} 관할 구역`,
       lat: lat,
       lng: lng,
       zoom: 16.0,
-      period: period,
-      total_area_m2: 0,
-      total_harvest_kg: 0,
+      period_start: periodParts[0] || '',
+      period_end: periodParts[1] || '',
       drone_flights: 0,
       live_dashboard_url: droneUrl || '',
-      features: ['정기 현장 작업일지 연동', '실시간 실적 집계'],
+      features: ['정기 현장 작업일지 연동', '실적 자동 합산'],
       desc: `${branch.name} 주관 ${title} 현장 방제 및 관제 사업`
     };
 
@@ -640,6 +757,7 @@ class AdminModalManager {
       return;
     }
 
+    const periodParts = period.split('~').map(s => s.trim().replace(/\./g, '-'));
     const updatedProject = Object.assign({}, existing, {
       branch_id: branchId,
       branch_name: branch ? branch.name : existing.branch_name,
@@ -650,7 +768,8 @@ class AdminModalManager {
       location_name: locName || existing.location_name,
       lat: lat,
       lng: lng,
-      period: period,
+      period_start: periodParts[0] || existing.period_start || '',
+      period_end: periodParts[1] || existing.period_end || '',
       live_dashboard_url: droneUrl || '',
       desc: `${branch ? branch.name : ''} 주관 ${title} 현장 방제 및 관제 사업`
     });
@@ -682,18 +801,34 @@ class AdminModalManager {
       return;
     }
 
+    const projActsCount = this.ds.getActiveActivities().filter(a => a.project_id === projId).length;
+    const defaultSpeciesLabel = (proj && Array.isArray(proj.target_species) && proj.target_species.length > 0)
+      ? proj.target_species.join('·')
+      : '기타 교란종';
+    const areaInputRaw = document.getElementById('act-area-input').value.trim();
+    const areaVal = areaInputRaw === '' ? null : parseFloat(areaInputRaw);
+
     const newActivity = {
       branch_id: branchId,
       branch_name: branch ? branch.name : '지부',
       project_id: projId,
       project_title: proj ? proj.title : '생태계교란생물 제거사업',
+      round: projActsCount + 1,
       date: date,
+      start_time: '',
+      end_time: '',
+      work_hours: null,
       work_type: workType,
       worker_count: workers,
-      area_m2: area,
+      area_m2: areaVal,
+      species_results: harvest > 0 ? [{ species: defaultSpeciesLabel, kg: harvest, count: null }] : [],
       harvest_kg: harvest,
       location: proj ? proj.location_name : `${branch ? branch.short_name : ''} 관할 사업구역`,
-      summary: summary || `${workType} 작업 완료 (인원 ${workers}명 투입, 면적 ${area.toLocaleString()}㎡ 관리)`,
+      summary: summary || `${workType} 작업 완료 (인원 ${workers}명 투입${areaVal !== null ? `, 면적 ${areaVal.toLocaleString()}㎡` : ''})`,
+      note: '',
+      source: '현장 직접 입력',
+      needs_check: false,
+      deleted: false,
       photos_count: this.selectedPhotos.length,
       photos: this.selectedPhotos.map(p => ({ name: p.name, dataUrl: p.dataUrl, sizeKb: p.sizeKb })),
       status: '완료'
@@ -704,7 +839,8 @@ class AdminModalManager {
     this.closeAllModals();
 
     const photoMsg = this.selectedPhotos.length > 0 ? ` 및 사진 ${this.selectedPhotos.length}장` : '';
-    this.showToast(`📋 [${newActivity.project_title}] 작업일지${photoMsg}가 실시간 등록되었습니다 (+${area.toLocaleString()}㎡, +${harvest}kg)`);
+    const areaMsg = areaVal !== null ? `+${areaVal.toLocaleString()}㎡, ` : '';
+    this.showToast(`📋 [${newActivity.project_title}] 작업일지${photoMsg}가 등록되어 자동 합산되었습니다 (${areaMsg}+${harvest}kg)`);
   }
 
   refreshAllUI() {
@@ -720,7 +856,10 @@ class AdminModalManager {
     this.branchMgr.renderBranchProjects();
 
     // 3. Refresh Right Analytics & Feeds
-    this.analyticsMgr.init(this.ds.branches, this.ds.projects, this.ds.activities);
+    this.analyticsMgr.init(this.ds.branches, this.ds.projects, this.ds.getActiveActivities());
+
+    // 4. Refresh Legacy v5 Banner
+    this.renderLegacyV5Banner();
   }
 
   showToast(message) {

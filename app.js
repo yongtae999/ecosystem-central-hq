@@ -78,7 +78,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // 10. Live Cloud Connection Status Monitor
+  // 10. Storage / Cloud Connection Status Monitor
   if (window.cloudSync) {
     const statusPill = document.getElementById('header-live-sync-pill');
     const statusDot = statusPill ? statusPill.querySelector('.live-dot') : null;
@@ -89,17 +89,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (status === 'connected') {
         statusPill.className = 'live-status-pill connected';
         if (statusDot) statusDot.className = 'live-dot active';
-        if (statusText) statusText.textContent = '전국 실시간 관제망 연동';
-        statusPill.title = '전국 9개 지부 및 중앙사무국 실시간 클라우드 DB 연동 중 (WebSockets Active)';
+        if (statusText) statusText.textContent = '클라우드 DB 연동 중';
+        statusPill.title = 'Firebase 클라우드 DB 연동 중';
       } else if (status === 'connecting') {
         statusPill.className = 'live-status-pill connecting';
         if (statusDot) statusDot.className = 'live-dot connecting';
-        if (statusText) statusText.textContent = '관제망 동기화 중...';
+        if (statusText) statusText.textContent = '클라우드 연결 확인 중...';
       } else {
         statusPill.className = 'live-status-pill offline';
         if (statusDot) statusDot.className = 'live-dot standby';
-        if (statusText) statusText.textContent = '전국 관제망 동기화 작동';
-        statusPill.title = '전국 관제망 자동 동기화 채널 가동 중';
+        if (statusText) statusText.textContent = '로컬 저장 모드 (이 PC 저장)';
+        statusPill.title = '로컬 저장 모드(이 PC에만 저장, JSON 백업으로 공유)';
       }
     });
   }

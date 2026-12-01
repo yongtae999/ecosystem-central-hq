@@ -279,7 +279,7 @@ class MapController {
       const isHq = branch.is_hq === true;
       const type = isHq ? 'hq' : 'branch';
       const labelText = isHq ? '중앙사무국' : branch.short_name;
-      const isActive = branch.status === 'active';
+      const isActive = branch.status === 'ongoing' || branch.status === 'completed';
 
       const element = this.createSvgPin(labelText, type, isActive);
       element.id = `marker-${branch.id}`;
@@ -289,6 +289,14 @@ class MapController {
         if (this.onSelectBranch) this.onSelectBranch(branch.id);
       });
 
+      const branchStatusLine = isHq
+        ? '👑 전국 9개 지부 총괄 기획 및 통합 관제 HQ'
+        : (branch.status === 'ongoing'
+            ? `● 진행 중 ${branch.ongoing_projects_count || 0}건${branch.completed_projects_count > 0 ? ` · 완료 ${branch.completed_projects_count}건` : ''}`
+            : (branch.status === 'completed'
+                ? `● 올해 사업 완료 ${branch.completed_projects_count || 0}건`
+                : '○ 사업 연동 준비 중'));
+
       const popup = new maplibregl.Popup({ offset: [0, -60], closeButton: false, closeOnClick: false })
         .setHTML(`
           <div style="padding: 6px 4px; font-family: -apple-system, 'Pretendard', sans-serif; min-width: 230px;">
@@ -297,8 +305,8 @@ class MapController {
             </div>
             <div style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 4px;">📍 ${branch.address}</div>
             <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 6px;">📞 ${branch.tel} / 👤 ${branch.manager || branch.leader}</div>
-            <div style="font-size: 0.73rem; font-weight: 700; color: ${isHq ? '#fbbf24' : (branch.status === 'active' ? '#34d399' : '#94a3b8')}; border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 5px; margin-bottom: ${branch.dashboard_url && !isHq ? '6px' : '0'};">
-              ${isHq ? '👑 전국 9개 지부 총괄 기획 및 통합 관제 HQ' : (branch.status === 'active' ? `● 가동 사업: ${branch.active_projects_count}건 운영 중` : '○ 사업 연동 준비 중')}
+            <div style="font-size: 0.73rem; font-weight: 700; color: ${isHq ? '#fbbf24' : (isActive ? '#34d399' : '#94a3b8')}; border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 5px; margin-bottom: ${branch.dashboard_url && !isHq ? '6px' : '0'};">
+              ${branchStatusLine}
             </div>
             ${branch.dashboard_url && !isHq ? `<a href="${branch.dashboard_url}" target="_blank" style="display:block; text-align:center; font-size:0.75rem; font-weight:700; color:#fff; background:#0284c7; padding:5px 8px; border-radius:4px; text-decoration:none; margin-top:4px;">🚀 ${branch.short_name} 전용 관제 열기</a>` : ''}
           </div>
@@ -356,14 +364,17 @@ class MapController {
       element.id = `marker-${proj.id}`;
       element.title = `${proj.title} [${proj.location_name}]`;
 
+      const areaMissingNote = proj.area_missing_count > 0 ? ` (면적 미입력 ${proj.area_missing_count}건)` : '';
+      const checkNote = proj.needs_check ? `<div style="font-size: 0.72rem; color: #fbbf24; font-weight: 700; margin-bottom: 3px;">⚠️ ${proj.needs_check_label || '확인 필요'}</div>` : '';
       const popup = new maplibregl.Popup({ offset: [0, -60], closeButton: false, closeOnClick: false })
         .setHTML(`
           <div style="padding: 6px 4px; font-family: -apple-system, 'Pretendard', sans-serif; min-width: 240px;">
             <div style="font-size: 0.9rem; font-weight: 800; color: #34d399; margin-bottom: 4px;">🌿 ${proj.title}</div>
+            ${checkNote}
             <div style="font-size: 0.74rem; color: #94a3b8; margin-bottom: 3px;">발주처: ${proj.client} (${proj.organizer || ''})</div>
             ${proj.target_species && proj.target_species.length ? `<div style="font-size: 0.73rem; color: #fbbf24; margin-bottom: 3px;">🎯 대상종: <b>${proj.target_species.join(', ')}</b></div>` : ''}
             <div style="font-size: 0.74rem; color: #cbd5e1; margin-bottom: 4px;">📍 위치: ${proj.location_name}</div>
-            <div style="font-size: 0.75rem; font-weight: 700; color: #38bdf8; margin-bottom: 6px;">실적: ${(Number(proj.total_area_m2)).toLocaleString()}㎡ (${(proj.total_harvest_kg).toLocaleString()}kg 수거)</div>
+            <div style="font-size: 0.75rem; font-weight: 700; color: #38bdf8; margin-bottom: 6px;">실적: ${(Number(proj.total_area_m2) || 0).toLocaleString()}㎡${areaMissingNote} / ${(Number(proj.total_harvest_kg) || 0).toLocaleString()}kg${proj.total_workers ? ` · 연인원 ${proj.total_workers}명` : ''}</div>
             <div style="display: flex; gap: 6px; margin-top: 6px;">
               <button type="button" onclick="window.adminModal.openEditProjectModal('${proj.id}')" style="flex: 1; text-align: center; font-size: 0.72rem; font-weight: 700; color: #38bdf8; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); padding: 5px 8px; border-radius: 4px; cursor: pointer;">
                 ✏️ 사업 수정
