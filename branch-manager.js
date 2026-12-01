@@ -1,6 +1,6 @@
 /**
  * Branch & Project Manager Module
- * Manages 9 Official WMA Branches, Multi-Project Navigation, Species Tags & Deep-links
+ * Manages 9 Official WMA Branches, Multi-Project Navigation, Species Tags, Auto-Rollup & Needs-Check Badges
  */
 
 class BranchManager {
@@ -9,13 +9,17 @@ class BranchManager {
     this.branches = [];
     this.projects = [];
     this.activeBranchId = 'all'; // 'all' or specific branch id
-    this.stateFilter = 'all'; // 'all' | 'active' | 'standby'
+    this.stateFilter = 'all'; // 'all' | 'ongoing' | 'completed' | 'standby'
+    this.tabsBound = false;
   }
 
   init(branchesData, projectsData) {
     this.branches = branchesData || [];
     this.projects = projectsData || [];
-    this.bindFilterTabs();
+    if (!this.tabsBound) {
+      this.bindFilterTabs();
+      this.tabsBound = true;
+    }
     this.renderBranchCards();
     this.renderBranchProjects();
   }
@@ -35,12 +39,10 @@ class BranchManager {
   setBranchFilter(branchId) {
     this.activeBranchId = branchId;
 
-    // Highlight card
     document.querySelectorAll('.branch-card').forEach(c => {
       c.classList.toggle('active', c.dataset.id === branchId);
     });
 
-    // Sync header dropdown
     const dropdown = document.getElementById('branch-dropdown-select');
     if (dropdown && dropdown.value !== branchId) {
       dropdown.value = branchId;
@@ -59,24 +61,30 @@ class BranchManager {
     const container = document.getElementById('branch-cards-container');
     if (!container) return;
 
-    const nonHqBranches = this.branches.filter(b => !b.is_hq);
-    const activeCount = nonHqBranches.filter(b => b.status === 'active').length;
-    const standbyCount = nonHqBranches.filter(b => b.status !== 'active').length;
+    container.innerHTML = '';
 
-    // Dynamically update tab badges
+    const nonHqBranches = this.branches.filter(b => !b.is_hq);
+    const ongoingCount = nonHqBranches.filter(b => b.status === 'ongoing').length;
+    const completedCount = nonHqBranches.filter(b => b.status === 'completed').length;
+    const standbyCount = nonHqBranches.filter(b => b.status === 'standby').length;
+
     const tabAll = document.querySelector('#branch-filter-tabs .branch-filter-tab[data-filter="all"]');
-    const tabActive = document.querySelector('#branch-filter-tabs .branch-filter-tab[data-filter="active"]');
+    const tabOngoing = document.querySelector('#branch-filter-tabs .branch-filter-tab[data-filter="ongoing"]');
+    const tabCompleted = document.querySelector('#branch-filter-tabs .branch-filter-tab[data-filter="completed"]');
     const tabStandby = document.querySelector('#branch-filter-tabs .branch-filter-tab[data-filter="standby"]');
+
     if (tabAll) tabAll.textContent = `전체 (${nonHqBranches.length})`;
-    if (tabActive) tabActive.innerHTML = `<span class="tab-dot active"></span> 가동 중 (${activeCount})`;
+    if (tabOngoing) tabOngoing.innerHTML = `<span class="tab-dot active"></span> 진행 중 (${ongoingCount})`;
+    if (tabCompleted) tabCompleted.innerHTML = `<span class="tab-dot completed"></span> 완료 (${completedCount})`;
     if (tabStandby) tabStandby.innerHTML = `<span class="tab-dot standby"></span> 대기 (${standbyCount})`;
 
     let list = nonHqBranches;
-
-    if (this.stateFilter === 'active') {
-      list = list.filter(b => b.status === 'active');
+    if (this.stateFilter === 'ongoing') {
+      list = list.filter(b => b.status === 'ongoing');
+    } else if (this.stateFilter === 'completed') {
+      list = list.filter(b => b.status === 'completed');
     } else if (this.stateFilter === 'standby') {
-      list = list.filter(b => b.status !== 'active');
+      list = list.filter(b => b.status === 'standby');
     }
 
     if (list.length === 0) {
@@ -90,18 +98,42 @@ class BranchManager {
 
     list.forEach((branch) => {
       const card = document.createElement('div');
-      const isActive = branch.status === 'active';
+      const isOngoing = branch.status === 'ongoing';
+      const isCompleted = branch.status === 'completed';
+      const hasProjects = isOngoing || isCompleted;
+
       card.className = `branch-card ${this.activeBranchId === branch.id ? 'active' : ''}`;
       card.dataset.id = branch.id;
+
+      let pillStyle = 'background: rgba(148, 163, 184, 0.12); color: #94a3b8; border-color: rgba(148, 163, 184, 0.25);';
+      let pillText = '연동 대기';
+      if (isOngoing) {
+        pillStyle = '';
+        pillText = `진행 ${branch.ongoing_projects_count}건${branch.completed_projects_count > 0 ? ` · 완료 ${branch.completed_projects_count}건` : ''}`;
+      } else if (isCompleted) {
+        pillStyle = 'background: rgba(56, 189, 248, 0.14); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);';
+        pillText = `완료 ${branch.completed_projects_count}건`;
+      }
+
+      const areaDisplay = hasProjects
+        ? `${(branch.confirmed_work_area_m2 || 0).toLocaleString()} ㎡${branch.unverified_work_area_m2 > 0 ? ` <small style="color:#fbbf24;">(확인 필요 ${branch.unverified_work_area_m2.toLocaleString()}㎡)</small>` : ''}`
+        : '-';
+      const harvestDisplay = hasProjects
+        ? `${(branch.total_harvest_kg || 0).toLocaleString()} kg`
+        : '-';
+
+      const branchWorkLabel = branch.unentered_work_count > 0
+        ? `작업 ${branch.total_work_count}회(실적 입력 ${branch.entered_work_count}회)`
+        : `작업 ${branch.total_work_count}회`;
 
       card.innerHTML = `
         <div class="branch-card-header">
           <span class="branch-name">
-            ${isActive ? '<span class="branch-pulse-beacon"></span>' : ''}
+            ${isOngoing ? '<span class="branch-pulse-beacon"></span>' : (isCompleted ? '<span class="branch-done-dot"></span>' : '')}
             🏛️ ${branch.name}
           </span>
-          <span class="branch-status-pill" style="${isActive ? '' : 'background: rgba(148, 163, 184, 0.12); color: #94a3b8; border-color: rgba(148, 163, 184, 0.25);'}">
-            ${isActive ? `운영 ${branch.active_projects_count}건` : '연동 대기'}
+          <span class="branch-status-pill" style="${pillStyle}">
+            ${pillText}
           </span>
         </div>
         <div class="branch-meta">
@@ -110,9 +142,14 @@ class BranchManager {
           👤 ${branch.leader ? branch.leader : ''} ${branch.manager ? `· ${branch.manager}` : ''}
         </div>
         <div class="branch-stats-row">
-          <span>작업면적: <b>${isActive ? (branch.total_work_area_m2).toLocaleString() + ' ㎡' : '-'}</b></span>
-          <span>수거량: <b style="color: ${isActive ? '#34d399' : '#94a3b8'};">${isActive ? (branch.total_harvest_kg).toLocaleString() + ' kg' : '-'}</b></span>
+          <span>확인 면적: <b>${areaDisplay}</b></span>
+          <span>수거량: <b style="color: ${hasProjects ? '#34d399' : '#94a3b8'};">${harvestDisplay}</b></span>
         </div>
+        ${hasProjects && branch.total_workers > 0 ? `
+          <div style="font-size: 0.69rem; color: #94a3b8; margin-top: 3px;">
+            👥 연인원 ${branch.total_workers.toLocaleString()}명 · ${branchWorkLabel}
+          </div>
+        ` : ''}
         ${branch.dashboard_url ? `
           <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.08);">
             <a href="${branch.dashboard_url}" target="_blank" class="btn-tactical secondary" style="width: 100%; justify-content: center; font-size: 0.72rem; padding: 4px 8px;" onclick="event.stopPropagation();">
@@ -142,8 +179,10 @@ class BranchManager {
       list = list.filter(p => p.branch_id === this.activeBranchId);
     }
 
+    const ongoingCnt = list.filter(p => p.status === 'ongoing').length;
+    const completedCnt = list.filter(p => p.status === 'completed').length;
     if (badge) {
-      badge.textContent = `${list.length}개 사업 운영 중`;
+      badge.textContent = `진행 ${ongoingCnt} · 완료 ${completedCnt} (총 ${list.length})`;
     }
 
     if (list.length === 0) {
@@ -151,7 +190,7 @@ class BranchManager {
         <div style="color: var(--text-muted); font-size: 0.75rem; text-align: center; padding: 24px; background: rgba(6,9,14,0.4); border-radius: var(--radius-sm); border: 1px dashed var(--border-subtle);">
           <i class="fa-solid fa-hourglass-half" style="font-size: 1.2rem; color: var(--accent-amber); margin-bottom: 6px; display: block;"></i>
           현재 등록된 사업이 없습니다.<br>
-          <span style="font-size: 0.7rem; color: #64748b;">(해당 지부 사업 착수 시 데이터가 자동 연동됩니다)</span>
+          <span style="font-size: 0.7rem; color: #64748b;">(상단 '신규 사업 등록' 버튼으로 사업을 개설할 수 있습니다)</span>
         </div>
       `;
       return;
@@ -174,17 +213,105 @@ class BranchManager {
         `;
       }
 
+      // Status pill
+      let statusBadgeHtml = '';
+      if (proj.status === 'completed') {
+        statusBadgeHtml = `<span class="proj-status-tag completed">완료</span>`;
+      } else if (proj.status === 'ongoing') {
+        statusBadgeHtml = `<span class="proj-status-tag ongoing">진행 중</span>`;
+      } else {
+        statusBadgeHtml = `<span class="proj-status-tag pending">대기</span>`;
+      }
+
+      // Project-level needs_check badge (e.g. 전북지부 확인 필요)
+      const projCheckBadge = proj.needs_check
+        ? `<span class="needs-check-badge"><i class="fa-solid fa-circle-exclamation"></i> ${proj.needs_check_label || '확인 필요'}</span>`
+        : '';
+
+      // Period display
+      const periodText = window.dataStore
+        ? window.dataStore.formatProjectPeriod(proj)
+        : (proj.period_start ? `${proj.period_start} ~ ${proj.period_end || ''}` : (proj.period || ''));
+
+      // Area display: 확인된 면적 vs 확인 필요 면적 분리
+      const confirmedAreaNum = Number(proj.confirmed_area_m2 ?? proj.total_area_m2) || 0;
+      const unverifiedAreaNum = Number(proj.unverified_area_m2) || 0;
+      const areaLineText = unverifiedAreaNum > 0
+        ? `확인된 면적 <b>${confirmedAreaNum.toLocaleString()}㎡</b> / <span style="color:#fbbf24;">확인 필요 <b>${unverifiedAreaNum.toLocaleString()}㎡</b></span>`
+        : `확인된 면적 <b>${confirmedAreaNum.toLocaleString()}㎡</b>`;
+
+      // Missing breakdown: 면적만 미입력 N건 / 실적 전체 미입력 N건
+      const missingParts = [];
+      if (proj.area_only_missing_count > 0) missingParts.push(`면적만 미입력 ${proj.area_only_missing_count}건`);
+      if (proj.unentered_work_count > 0) missingParts.push(`실적 전체 미입력 ${proj.unentered_work_count}건`);
+      const missingRowHtml = missingParts.length > 0
+        ? `<div class="project-sub-row"><span class="needs-check-badge">${missingParts.join(' / ')}</span></div>`
+        : '';
+
+      // Harvest & workers & work_count
+      const harvestText = `${(Number(proj.total_harvest_kg) || 0).toLocaleString()}kg`;
+      const workersText = proj.total_workers > 0 ? ` · 연인원 <b>${proj.total_workers.toLocaleString()}명</b>` : '';
+      const workCountText = proj.work_count > 0
+        ? (proj.unentered_work_count > 0
+            ? ` · 작업 ${proj.work_count}회(실적 입력 ${proj.entered_work_count}회)`
+            : ` · 작업 ${proj.work_count}회`)
+        : '';
+
+      // Species totals line (auto-rolled up)
+      const spTotalsEntries = proj.species_totals ? Object.entries(proj.species_totals).filter(([, v]) => v > 0) : [];
+      const speciesTotalsLine = spTotalsEntries.length > 0
+        ? `<div class="project-sub-row">📦 종별 합계: ${spTotalsEntries.map(([k, v]) => `${k} <b>${v.toLocaleString()}kg</b>`).join(' · ')}</div>`
+        : '';
+
+      // Contract info line
+      let contractLine = '';
+      if (proj.contract_amount) {
+        const amtText = `${Number(proj.contract_amount).toLocaleString()}원${proj.contract_tax_exempt ? '(면세)' : ''}`;
+        const methodText = proj.contract_method
+          ? proj.contract_method
+          : (proj.contract_method_needs_check ? '<span class="needs-check-badge">계약방법 확인 필요</span>' : '미입력');
+        const targetAreaText = proj.target_area_m2 ? ` · 대상면적 ${Number(proj.target_area_m2).toLocaleString()}㎡` : '';
+        contractLine = `<div class="project-sub-row">📑 계약: <b>${amtText}</b> · ${methodText}${targetAreaText}</div>`;
+      }
+
+      // Drone flights (keep value, show 확인 필요 badge if unverified)
+      let droneHtml = '';
+      if (proj.drone_flights > 0) {
+        const droneCheck = proj.drone_flights_needs_check
+          ? ` <span class="needs-check-badge">확인 필요</span>`
+          : '';
+        droneHtml = `<div class="project-sub-row">🛸 드론 비행: ${proj.drone_flights}회${droneCheck}</div>`;
+      }
+
+      // Unverified features (e.g. 황소개구리 포획통발 15개소 가동)
+      let unverifiedFeaturesHtml = '';
+      if (Array.isArray(proj.features_needs_check) && proj.features_needs_check.length > 0) {
+        unverifiedFeaturesHtml = proj.features_needs_check.map(f =>
+          `<div class="project-sub-row">⚠️ ${f} <span class="needs-check-badge">확인 필요</span></div>`
+        ).join('');
+      }
+
       card.innerHTML = `
         <div class="project-card-title">
           <span>🌿 ${proj.title}</span>
           <span class="project-client-badge">${proj.client ? proj.client.split('/')[0] : '기후부'}</span>
         </div>
+        <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:6px;">
+          ${statusBadgeHtml}
+          ${projCheckBadge}
+        </div>
         ${speciesChips}
         <div class="project-meta-row">
-          <span style="color: var(--accent-emerald); font-weight: 700;">● ${proj.status_label}</span><br>
-          📅 ${proj.period} · 📍 ${proj.location_name}<br>
-          📊 실적: <b>${(proj.total_area_m2).toLocaleString()}㎡</b> (${(proj.total_harvest_kg).toLocaleString()}kg 수거) ${proj.drone_flights ? `· 드론 ${proj.drone_flights}회` : ''}
+          <span style="color: ${proj.status === 'completed' ? '#38bdf8' : 'var(--accent-emerald)'}; font-weight: 700;">● ${proj.status_label}</span><br>
+          📅 ${periodText} · 📍 ${proj.location_name}<br>
+          📐 ${areaLineText}<br>
+          📊 수거 <b>${harvestText}</b>${workersText}${workCountText}
         </div>
+        ${missingRowHtml}
+        ${speciesTotalsLine}
+        ${contractLine}
+        ${droneHtml}
+        ${unverifiedFeaturesHtml}
         <div class="project-btn-row">
           <button type="button" class="btn-tactical secondary" style="flex: 1; padding: 5px 6px; font-size: 0.72rem;" onclick="window.mapCtrl.flyToProject('${proj.id}')" title="해당 사업지 맵 위치로 이동">
             <i class="fa-solid fa-crosshairs"></i> 위치
@@ -213,4 +340,3 @@ class BranchManager {
 }
 
 window.BranchManager = BranchManager;
-

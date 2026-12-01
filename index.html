@@ -26,7 +26,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <!-- Main Tactical Theme CSS -->
-  <link rel="stylesheet" href="styles.css?v=20260822_0958">
+  <link rel="stylesheet" href="styles.css?v=20261201_stage1">
 </head>
 <body class="theme-tactical">
 
@@ -43,9 +43,9 @@
           (사)야생생물관리협회 · 전국 9개 시·도 지부 드론 GIS 통합 모니터링 시스템
         </div>
       </div>
-      <div class="live-status-pill connected" id="header-live-sync-pill" title="전국 9개 지부 및 중앙사무국 실시간 클라우드 DB 연동 중 (WebSockets Active)">
-        <span class="live-dot active"></span>
-        <span class="sync-text">전국 실시간 관제망 연동</span>
+      <div class="live-status-pill offline" id="header-live-sync-pill" title="로컬 저장 모드(이 PC에만 저장, JSON 백업으로 공유)">
+        <span class="live-dot standby"></span>
+        <span class="sync-text">로컬 저장 모드 (이 PC 저장)</span>
       </div>
     </div>
 
@@ -117,14 +117,21 @@
           <div class="section-title">
             <i class="fa-solid fa-building-flag"></i> 전국 9개 공식 지부
           </div>
-          <span class="section-badge live-sync-badge"><i class="fa-solid fa-arrows-rotate"></i> 실시간 연동</span>
+          <span class="section-badge"><i class="fa-solid fa-hard-drive"></i> 로컬 저장</span>
+        </div>
+
+        <!-- Previous v5 Local Data Review Banner (Only visible if v5-only items exist) -->
+        <div class="legacy-v5-banner" id="legacy-v5-banner" style="display: none;">
+          <span><i class="fa-solid fa-box-archive"></i> 이전 로컬 자료 <b id="legacy-v5-count">0</b>건</span>
+          <button type="button" id="btn-open-legacy-v5-modal" class="btn-tactical secondary" style="padding: 3px 8px; font-size: 0.7rem;">확인·가져오기</button>
         </div>
 
         <!-- Branch State Filter Tabs -->
         <div class="branch-filter-tabs" id="branch-filter-tabs">
           <button class="branch-filter-tab active" data-filter="all">전체 (9)</button>
-          <button class="branch-filter-tab" data-filter="active"><span class="tab-dot active"></span> 가동 중 (1)</button>
-          <button class="branch-filter-tab" data-filter="standby"><span class="tab-dot standby"></span> 대기 (8)</button>
+          <button class="branch-filter-tab" data-filter="ongoing"><span class="tab-dot active"></span> 진행 중 (0)</button>
+          <button class="branch-filter-tab" data-filter="completed"><span class="tab-dot completed"></span> 완료 (0)</button>
+          <button class="branch-filter-tab" data-filter="standby"><span class="tab-dot standby"></span> 대기 (0)</button>
         </div>
         
         <div class="branch-grid" id="branch-cards-container">
@@ -207,31 +214,35 @@
       <div class="sidebar-section">
         <div class="section-header">
           <div class="section-title">
-            <i class="fa-solid fa-chart-line"></i> 전국 종합 사업 실적 롤업
+            <i class="fa-solid fa-chart-line"></i> 전국 종합 사업 실적 (연간 누계)
           </div>
-          <span class="section-badge" style="color: var(--accent-amber);"><i class="fa-solid fa-bolt"></i> 실시간 집계</span>
+          <span class="section-badge" style="color: var(--accent-amber);"><i class="fa-solid fa-calculator"></i> 일지 자동 합산</span>
         </div>
         
         <div class="kpi-grid">
           <div class="kpi-box primary">
             <div class="kpi-icon-wrap"><i class="fa-solid fa-vector-square"></i></div>
-            <span class="kpi-label">전국 총 누적 작업면적</span>
-            <span class="kpi-val"><span id="kpi-total-area">102,000</span> <small>㎡</small></span>
+            <span class="kpi-label">연간 누적 작업면적</span>
+            <span class="kpi-val" style="font-size: 0.92rem;"><span id="kpi-total-area">확인된 면적 0</span> <small>㎡</small></span>
+            <span class="kpi-sub-note" id="kpi-area-missing-note"></span>
           </div>
           <div class="kpi-box emerald">
             <div class="kpi-icon-wrap"><i class="fa-solid fa-weight-hanging"></i></div>
-            <span class="kpi-label">전국 총 교란종 수거량</span>
-            <span class="kpi-val"><span id="kpi-total-harvest">2,080</span> <small>kg</small></span>
+            <span class="kpi-label">연간 총 교란종 수거량</span>
+            <span class="kpi-val"><span id="kpi-total-harvest">0</span> <small>kg</small></span>
+            <span class="kpi-sub-note" id="kpi-harvest-extra-note"></span>
           </div>
           <div class="kpi-box amber">
             <div class="kpi-icon-wrap"><i class="fa-solid fa-folder-open"></i></div>
-            <span class="kpi-label">전국 총 운영 사업수</span>
-            <span class="kpi-val"><span id="kpi-active-projects">2</span> <small>개 사업</small></span>
+            <span class="kpi-label">진행 중 사업 수</span>
+            <span class="kpi-val"><span id="kpi-active-projects">0</span> <small>건</small></span>
+            <span class="kpi-sub-note" id="kpi-completed-projects-note">완료 0건</span>
           </div>
           <div class="kpi-box purple">
             <div class="kpi-icon-wrap"><i class="fa-solid fa-tower-broadcast"></i></div>
             <span class="kpi-label">전국 지부 가동 현황</span>
-            <span class="kpi-val" style="font-size: 0.82rem; color: #c084fc;"><span id="kpi-active-branches">대전충남세종 2개 사업 가동 (8개 지부 대기)</span></span>
+            <span class="kpi-val" style="font-size: 0.78rem; color: #c084fc;"><span id="kpi-active-branches">집계 중...</span></span>
+            <span class="kpi-sub-note" id="kpi-active-branches-note"></span>
           </div>
         </div>
       </div>
@@ -263,7 +274,7 @@
       <div class="sidebar-section" style="flex: 1;">
         <div class="section-header">
           <div class="section-title">
-            <i class="fa-solid fa-clock-rotate-left"></i> 전국 지부 실시간 현장 일지
+            <i class="fa-solid fa-clock-rotate-left"></i> 전국 지부 현장 작업일지
           </div>
         </div>
         <div class="activity-feed" id="recent-activities-container">
@@ -562,48 +573,48 @@
   </div>
 
   <!-- ===================================================================
-       MODAL 4: NATIONWIDE CLOUD REAL-TIME SYNC STATUS & MANAGEMENT
+       MODAL 4: LOCAL STORAGE MODE STATUS & DATA BACKUP
        =================================================================== -->
   <div class="modal-overlay" id="modal-cloud-sync">
     <div class="modal-backdrop"></div>
     <div class="modal-card" style="max-width: 580px;">
       <div class="modal-header">
         <div class="modal-title">
-          <i class="fa-solid fa-cloud-bolt text-cyan"></i> 전국 9개 지부 실시간 클라우드 관제망 현황
+          <i class="fa-solid fa-hard-drive text-cyan"></i> 데이터 저장 모드 안내 (로컬 저장 모드)
         </div>
         <button class="modal-close-btn">&times;</button>
       </div>
 
       <div class="modal-form" style="padding: 20px 24px;">
-        <div class="cloud-status-box" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+        <div class="cloud-status-box" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-            <span style="font-weight: 700; color: #34d399; font-size: 0.95rem;">
-              <span class="live-dot active" style="display: inline-block; vertical-align: middle; margin-right: 6px;"></span>
-              실시간 전국 관제망 가동 중
+            <span style="font-weight: 700; color: #fbbf24; font-size: 0.95rem;">
+              <span class="live-dot standby" style="display: inline-block; vertical-align: middle; margin-right: 6px;"></span>
+              로컬 저장 모드 작동 중
             </span>
-            <span id="cloud-sync-mode-badge" style="font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; background: rgba(56,189,248,0.2); color: #38bdf8; font-weight: 700;">WebSockets Live</span>
+            <span id="cloud-sync-mode-badge" style="font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; background: rgba(245,158,11,0.18); color: #fbbf24; font-weight: 700;">LocalStorage v6</span>
           </div>
           <div style="font-size: 0.78rem; color: #cbd5e1; line-height: 1.6;">
-            ● 연동 프로토콜: <b>Firebase Realtime Cloud DB & Broadcast WebSockets</b><br>
-            ● 실시간 동기화 사업: <b id="cloud-stat-projects" style="color: #38bdf8;">0건</b> / 등록 작업일지: <b id="cloud-stat-activities" style="color: #34d399;">0건</b><br>
-            ● 최근 관제망 동기화 시각: <span id="cloud-stat-time" style="font-family: monospace; color: #fbbf24;">실시간 대기 중</span>
+            ● 저장 방식: <b>이 PC 브라우저에만 저장 (JSON 백업으로 본부·지부 공유)</b><br>
+            ● 등록 사업: <b id="cloud-stat-projects" style="color: #38bdf8;">0건</b> / 활성 작업일지: <b id="cloud-stat-activities" style="color: #34d399;">0건</b><br>
+            ● 연결 상태: <span id="cloud-stat-time" style="font-family: monospace; color: #fbbf24;">로컬 저장 모드 (클라우드 미연동)</span>
           </div>
         </div>
 
         <div style="background: rgba(6, 9, 14, 0.5); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
           <h4 style="font-size: 0.85rem; color: #f8fafc; margin-bottom: 6px; font-weight: 700;">
-            <i class="fa-solid fa-arrows-rotate text-cyan"></i> 전국 관제망 즉시 전체 동기화
+            <i class="fa-solid fa-file-export text-cyan"></i> 공유용 JSON 백업 파일 내보내기
           </h4>
           <p style="font-size: 0.75rem; color: #94a3b8; line-height: 1.5; margin-bottom: 10px;">
-            현재 로컬 및 서버의 모든 9개 지부 사업·일지 데이터를 전국 클라우드 DB에 즉시 일괄 동기화(Push)합니다.
+            이 PC에 입력한 사업 및 작업일지 자료를 JSON 파일로 내려받아 본부나 다른 담당자와 공유할 수 있습니다.
           </p>
           <button type="button" id="btn-force-cloud-sync" class="btn-tactical primary" style="width: 100%; justify-content: center;">
-            <i class="fa-solid fa-cloud-arrow-up"></i> <span>전국 클라우드 DB 즉시 전체 동기화</span>
+            <i class="fa-solid fa-download"></i> <span>JSON 백업 파일 내보내기 (공유용)</span>
           </button>
         </div>
 
-        <div style="font-size: 0.72rem; color: #64748b; line-height: 1.5; padding: 10px 12px; background: rgba(15, 23, 42, 0.6); border-radius: 6px; border: 1px dashed rgba(255,255,255,0.06);">
-          ℹ️ <b>운영 원칙</b>: 신용카드 등록 및 추가 과금 없는 Google Firebase 영구 무료 인프라가 적용되어 있으며, 9개 지부 및 본부에서 등록 시 0.1초 내 전 화면에 실시간 자동 표출됩니다.
+        <div style="font-size: 0.72rem; color: #94a3b8; line-height: 1.5; padding: 10px 12px; background: rgba(15, 23, 42, 0.6); border-radius: 6px; border: 1px dashed rgba(255,255,255,0.08);">
+          ℹ️ <b>안내</b>: 클라우드 실시간 연동(Firebase)은 추후 단계에서 실제 설정값을 연결할 때 활성화됩니다. 현재는 모든 입력·수정 내용이 이 PC 브라우저에 안전하게 저장됩니다.
         </div>
 
         <div class="modal-actions" style="margin-top: 14px;">
@@ -614,7 +625,36 @@
   </div>
 
   <!-- ===================================================================
-       MODAL 4: IMAGE LIGHTBOX VIEWER
+       MODAL 5: LEGACY v5 LOCAL DATA REVIEW & SELECTIVE IMPORT
+       =================================================================== -->
+  <div class="modal-overlay" id="modal-legacy-v5">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-box-archive text-amber"></i> 이전 로컬 자료(v5) 확인 및 선택 가져오기
+        </div>
+        <button class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-form" style="padding: 18px 24px;">
+        <div style="font-size: 0.76rem; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px; padding: 10px 12px; background: rgba(15, 23, 42, 0.7); border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.2);">
+          정정된 최신 JSON 데이터 기준으로 v6 저장소를 새로 시작했습니다. 기존 브라우저(v5)에만 남아 있던 항목은 자동으로 합치지 않고 아래에 표시합니다. 필요한 항목만 하나씩 <b>가져오기</b> 하세요. (원본 v5 키는 삭제되지 않습니다.)
+        </div>
+
+        <div id="legacy-v5-list-container" style="max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;">
+          <!-- Populated by admin-modal.js -->
+        </div>
+
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button type="button" class="btn-tactical secondary modal-close-btn" style="width: 100%;">닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL 6: IMAGE LIGHTBOX VIEWER
        =================================================================== -->
   <div class="modal-overlay" id="modal-lightbox">
     <div class="modal-backdrop"></div>
@@ -628,12 +668,12 @@
   </div>
 
   <!-- App Modules -->
-  <script src="cloud-sync.js?v=20260904_1605"></script>
-  <script src="data-store.js?v=20260904_1605"></script>
-  <script src="map-controller.js?v=20260904_1605"></script>
-  <script src="branch-manager.js?v=20260904_1605"></script>
-  <script src="analytics.js?v=20260904_1605"></script>
-  <script src="admin-modal.js?v=20260904_1605"></script>
-  <script src="app.js?v=20260904_1605"></script>
+  <script src="cloud-sync.js?v=20261201_stage1"></script>
+  <script src="data-store.js?v=20261201_stage1"></script>
+  <script src="map-controller.js?v=20261201_stage1"></script>
+  <script src="branch-manager.js?v=20261201_stage1"></script>
+  <script src="analytics.js?v=20261201_stage1"></script>
+  <script src="admin-modal.js?v=20261201_stage1"></script>
+  <script src="app.js?v=20261201_stage1"></script>
 </body>
 </html>

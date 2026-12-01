@@ -36,7 +36,7 @@
           (사)야생생물관리협회 · 생태계교란생물 제거사업 지부 전용 모니터링 시스템
         </div>
       </div>
-      <div class="live-status-pill connected" id="header-live-sync-pill"><span class="live-dot active"></span><span>전국 관제망 실시간 연동</span></div>
+      <div class="live-status-pill offline" id="header-live-sync-pill" title="로컬 저장 모드(이 PC에만 저장, JSON 백업으로 공유)"><span class="live-dot standby"></span><span>로컬 저장 모드 (이 PC 저장)</span></div>
     </div>
 
     <div class="header-controls">
@@ -101,18 +101,18 @@
 
       <div class="sidebar-section">
         <div class="section-title">
-          <i class="fa-solid fa-link"></i> 중앙 전산 연동 상태
+          <i class="fa-solid fa-link"></i> 데이터 저장 모드
         </div>
         <div style="font-size: 0.75rem; color: #cbd5e1; line-height: 1.5;">
-          ● 중앙사무국 총괄 관제 파이프라인 정상 가동 중<br>
-          ● 신규 사업 및 일지 등록 시 즉시 실시간 반영
+          ● 로컬 저장 모드 (이 PC에만 저장, JSON 백업으로 공유)<br>
+          ● 작업일지 기반 실적 자동 합산 적용
         </div>
       </div>
     </aside>
   </main>
 
-  <script src="../../cloud-sync.js?v=20260830_1605"></script>
-  <script src="../branch-page.js?v=20260904_1555"></script>
+  <script src="../../cloud-sync.js?v=20261201_stage1"></script>
+  <script src="../branch-page.js?v=20261201_stage1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const app = new BranchMonitorApp('jeju');

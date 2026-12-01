@@ -1,8 +1,9 @@
 /**
- * National Real-time Cloud Synchronization Engine (CloudSyncManager)
- * (사)야생생물관리협회 전국 생태계교란생물 제거사업 중앙사무국 & 9개 지부 실시간 통합 관제
- * 
- * Powered by Firebase Realtime Database WebSockets & Dual-Layer Local Storage Cache
+ * Storage & Synchronization Manager (CloudSyncManager)
+ * (사)야생생물관리협회 전국 생태계교란생물 제거사업 중앙사무국 & 9개 지부 관제
+ *
+ * 현재 기본 동작: 로컬 저장 모드 (이 PC 브라우저 LocalStorage 저장 + 동일 브라우저 탭 간 BroadcastChannel 동기화)
+ * 추후 4단계에서 실제 Firebase 설정값이 입력된 경우에만 Firebase Realtime Database 연결을 시도합니다.
  */
 
 class CloudSyncManager {
@@ -13,22 +14,21 @@ class CloudSyncManager {
     this.listeners = [];
     this.onStatusChangeCallbacks = [];
     this.onRemoteDataCallbacks = [];
-    
-    // Default Public Cloud Realtime Endpoint for WMA Ecosystem Monitoring
-    // Can be overridden via LocalStorage or Cloud Settings Modal
-    this.STORAGE_KEY_CONFIG = 'wma_cloud_sync_config_v1';
+
+    this.STORAGE_KEY_CONFIG = 'wma_cloud_sync_config_v2';
+    // 자리표시자 설정 제거: 실제 Firebase 설정이 주입되기 전에는 연결을 시도하지 않음
     this.defaultConfig = {
-      apiKey: "AIzaSyD-WMA-ECO-HQ-REALTIME-SYNC-2026",
-      authDomain: "wma-ecosystem-control.firebaseapp.com",
-      databaseURL: "https://wma-ecosystem-control-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "wma-ecosystem-control",
-      storageBucket: "wma-ecosystem-control.appspot.com",
-      messagingSenderId: "911000000000",
-      appId: "1:911000000000:web:wmaecocentralhq2026"
+      apiKey: '',
+      authDomain: '',
+      databaseURL: '',
+      projectId: '',
+      storageBucket: '',
+      messagingSenderId: '',
+      appId: ''
     };
 
     this.currentConfig = this.loadConfig();
-    this.status = 'disconnected'; // 'connected' | 'connecting' | 'offline' | 'error'
+    this.status = 'local'; // 'local' | 'connected' | 'connecting' | 'offline'
     this.lastSyncTime = null;
   }
 
@@ -38,10 +38,10 @@ class CloudSyncManager {
       try {
         return Object.assign({}, this.defaultConfig, JSON.parse(custom));
       } catch (e) {
-        return this.defaultConfig;
+        return Object.assign({}, this.defaultConfig);
       }
     }
-    return this.defaultConfig;
+    return Object.assign({}, this.defaultConfig);
   }
 
   saveConfig(newConfig) {
@@ -49,61 +49,75 @@ class CloudSyncManager {
     localStorage.setItem(this.STORAGE_KEY_CONFIG, JSON.stringify(this.currentConfig));
   }
 
+  hasValidFirebaseConfig(cfg) {
+    if (!cfg) return false;
+    const apiKey = (cfg.apiKey || '').trim();
+    const databaseURL = (cfg.databaseURL || '').trim();
+    const projectId = (cfg.projectId || '').trim();
+    if (!apiKey || !databaseURL || !projectId) return false;
+    if (apiKey.includes('WMA-ECO-HQ') || apiKey.includes('YOUR_') || apiKey.includes('PLACEHOLDER')) {
+      return false;
+    }
+    return true;
+  }
+
   /**
-   * Initialize Firebase App & Realtime Database connection
+   * Initialize sync engine: only connect Firebase when real credentials exist.
    */
   async init() {
-    this.setStatus('connecting');
+    this.initBroadcastChannelFallback();
 
+    if (!this.hasValidFirebaseConfig(this.currentConfig)) {
+      this.isConnected = false;
+      this.isInitialized = true;
+      this.setStatus('local');
+      console.log('💾 [LocalMode] 로컬 저장 모드(이 PC에만 저장, JSON 백업으로 공유)로 동작합니다.');
+      return;
+    }
+
+    this.setStatus('connecting');
     try {
       if (typeof firebase === 'undefined') {
-        console.warn('⚠️ Firebase SDK not loaded, falling back to broadcast sync.');
-        this.initBroadcastChannelFallback();
+        console.warn('⚠️ Firebase SDK가 로드되지 않아 로컬 저장 모드로 동작합니다.');
+        this.setStatus('local');
         return;
       }
 
-      // Initialize Firebase App if not already initialized
       if (!firebase.apps || !firebase.apps.length) {
         firebase.initializeApp(this.currentConfig);
       }
 
       this.db = firebase.database();
 
-      // Monitor connection state
       const connectedRef = this.db.ref('.info/connected');
       connectedRef.on('value', (snap) => {
         if (snap.val() === true) {
           this.isConnected = true;
           this.lastSyncTime = new Date();
           this.setStatus('connected');
-          console.log('🟢 [CloudSync] Connected to Realtime Database successfully.');
         } else {
           this.isConnected = false;
           this.setStatus('offline');
-          console.log('🟡 [CloudSync] Disconnected from Realtime Database (offline mode).');
         }
       });
 
-      this.initBroadcastChannelFallback();
       this.isInitialized = true;
     } catch (err) {
-      console.warn('⚠️ [CloudSync] Cloud DB init warning, activating resilient local/channel mode:', err.message);
-      this.initBroadcastChannelFallback();
-      this.setStatus('offline');
+      console.warn('⚠️ [CloudSync] 클라우드 연결 실패, 로컬 저장 모드로 전환:', err.message);
+      this.setStatus('local');
     }
   }
 
   /**
-   * Inter-tab and multi-window instant WebSocket-like Broadcast Channel
-   * (Allows instant real-time sync across any open window/tab on the same device immediately)
+   * Same-browser inter-tab BroadcastChannel sync
    */
   initBroadcastChannelFallback() {
+    if (this.broadcastChannel) return;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
         this.broadcastChannel = new BroadcastChannel('wma_ecosystem_national_channel');
         this.broadcastChannel.onmessage = (event) => {
-          const { type, payload, sender } = event.data || {};
-          console.log(`📡 [BroadcastChannel] Received sync message: ${type} from ${sender}`);
+          const { type, payload } = event.data || {};
           if (type === 'SYNC_ALL' || type === 'PROJECT_ADDED' || type === 'PROJECT_UPDATED' || type === 'PROJECT_DELETED' || type === 'ACTIVITY_ADDED') {
             this.triggerRemoteDataChange(payload);
           }
@@ -114,9 +128,6 @@ class CloudSyncManager {
     }
   }
 
-  /**
-   * Subscribe to real-time changes from Cloud Database
-   */
   subscribeToCloudData(onDataReceived) {
     if (onDataReceived && typeof onDataReceived === 'function') {
       this.onRemoteDataCallbacks.push(onDataReceived);
@@ -124,26 +135,24 @@ class CloudSyncManager {
 
     if (this.db) {
       try {
-        // 1. Projects Ref
         const projectsRef = this.db.ref('ecosystem_projects');
         projectsRef.on('value', (snapshot) => {
           const cloudProjects = snapshot.val();
           if (cloudProjects) {
-            const projectsArray = Array.isArray(cloudProjects) 
-              ? cloudProjects 
+            const projectsArray = Array.isArray(cloudProjects)
+              ? cloudProjects
               : Object.values(cloudProjects);
             this.lastSyncTime = new Date();
             this.triggerRemoteDataChange({ projects: projectsArray });
           }
         });
 
-        // 2. Activities Ref
         const activitiesRef = this.db.ref('ecosystem_activities');
         activitiesRef.on('value', (snapshot) => {
           const cloudActivities = snapshot.val();
           if (cloudActivities) {
-            const activitiesArray = Array.isArray(cloudActivities) 
-              ? cloudActivities 
+            const activitiesArray = Array.isArray(cloudActivities)
+              ? cloudActivities
               : Object.values(cloudActivities);
             this.lastSyncTime = new Date();
             this.triggerRemoteDataChange({ activities: activitiesArray });
@@ -155,23 +164,17 @@ class CloudSyncManager {
     }
   }
 
-  /**
-   * Push a newly created project to the Nationwide Cloud Database
-   */
   async syncProject(project) {
     this.lastSyncTime = new Date();
 
-    // 1. Send via Firebase Realtime DB
     if (this.db && this.isConnected) {
       try {
         await this.db.ref(`ecosystem_projects/${project.id}`).set(project);
-        console.log(`☁️ [CloudSync] Project [${project.title}] synced to Cloud DB.`);
       } catch (err) {
-        console.warn('[CloudSync] Firebase project sync error, queued locally:', err);
+        console.warn('[CloudSync] Firebase project sync error:', err);
       }
     }
 
-    // 2. Broadcast immediately to other tabs/windows
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
@@ -183,23 +186,17 @@ class CloudSyncManager {
     }
   }
 
-  /**
-   * Push an updated project to the Nationwide Cloud Database
-   */
   async syncProjectUpdate(project) {
     this.lastSyncTime = new Date();
 
-    // 1. Send via Firebase Realtime DB
     if (this.db && this.isConnected) {
       try {
         await this.db.ref(`ecosystem_projects/${project.id}`).set(project);
-        console.log(`☁️ [CloudSync] Project [${project.title}] update synced to Cloud DB.`);
       } catch (err) {
         console.warn('[CloudSync] Firebase project update sync error:', err);
       }
     }
 
-    // 2. Broadcast immediately to other tabs/windows
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
@@ -211,23 +208,17 @@ class CloudSyncManager {
     }
   }
 
-  /**
-   * Push project deletion to the Nationwide Cloud Database
-   */
   async syncProjectDelete(projectId) {
     this.lastSyncTime = new Date();
 
-    // 1. Delete in Firebase Realtime DB
     if (this.db && this.isConnected) {
       try {
         await this.db.ref(`ecosystem_projects/${projectId}`).remove();
-        console.log(`☁️ [CloudSync] Project [${projectId}] deletion synced to Cloud DB.`);
       } catch (err) {
         console.warn('[CloudSync] Firebase project deletion sync error:', err);
       }
     }
 
-    // 2. Broadcast immediately to other tabs/windows
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
@@ -239,23 +230,17 @@ class CloudSyncManager {
     }
   }
 
-  /**
-   * Push a newly registered activity log to the Nationwide Cloud Database
-   */
   async syncActivity(activity) {
     this.lastSyncTime = new Date();
 
-    // 1. Send via Firebase Realtime DB
     if (this.db && this.isConnected) {
       try {
         await this.db.ref(`ecosystem_activities/${activity.id}`).set(activity);
-        console.log(`☁️ [CloudSync] Activity [${activity.project_title}] synced to Cloud DB.`);
       } catch (err) {
-        console.warn('[CloudSync] Firebase activity sync error, queued locally:', err);
+        console.warn('[CloudSync] Firebase activity sync error:', err);
       }
     }
 
-    // 2. Broadcast immediately to other tabs/windows
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
@@ -267,9 +252,6 @@ class CloudSyncManager {
     }
   }
 
-  /**
-   * Full database push (for migration / initial seeding)
-   */
   async syncAll(projects, activities) {
     if (this.db && this.isConnected) {
       try {
@@ -282,7 +264,6 @@ class CloudSyncManager {
           this.db.ref('ecosystem_projects').update(projObj),
           this.db.ref('ecosystem_activities').update(actObj)
         ]);
-        console.log('☁️ [CloudSync] Full dataset synchronized with Cloud DB.');
       } catch (err) {
         console.warn('[CloudSync] Full sync error:', err);
       }
@@ -326,5 +307,4 @@ class CloudSyncManager {
   }
 }
 
-// Attach globally
 window.cloudSync = new CloudSyncManager();
