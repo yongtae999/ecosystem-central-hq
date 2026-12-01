@@ -636,7 +636,6 @@ class DataStore {
       let projNeedsCheckCount = needsCheckActsCount;
       if (p.needs_check) projNeedsCheckCount += 1;
       if (p.contract_method_needs_check) projNeedsCheckCount += 1;
-      if (p.drone_flights_needs_check) projNeedsCheckCount += 1;
       if (Array.isArray(p.features_needs_check)) projNeedsCheckCount += p.features_needs_check.length;
 
       // total_area_m2는 확인된 확정 면적만 반영, 확인 필요 면적은 unverified_area_m2로 분리
@@ -669,8 +668,8 @@ class DataStore {
       if (workCount > 0) {
         const stateWord = p.status === 'completed' ? '완료' : '진행';
         const areaText = unverifiedArea > 0
-          ? `확인된 면적 ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
-          : `확인된 면적 ${confirmedArea.toLocaleString()}㎡`;
+          ? `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
+          : `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()}㎡`;
         const workCountText = unenteredCount > 0
           ? `작업 ${workCount}회(실적 입력 ${enteredCount}회) ${stateWord}`
           : `${workCount}차 작업 ${stateWord}`;

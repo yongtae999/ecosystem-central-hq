@@ -389,8 +389,8 @@ class MapController {
       const confirmedArea = Number(proj.confirmed_area_m2 ?? proj.total_area_m2) || 0;
       const unverifiedArea = Number(proj.unverified_area_m2) || 0;
       const areaSummaryText = unverifiedArea > 0
-        ? `확인된 면적 ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
-        : `확인된 면적 ${confirmedArea.toLocaleString()}㎡`;
+        ? `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
+        : `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()}㎡`;
       const missingParts = [];
       if (proj.area_only_missing_count > 0) missingParts.push(`면적만 미입력 ${proj.area_only_missing_count}건`);
       if (proj.unentered_work_count > 0) missingParts.push(`실적 전체 미입력 ${proj.unentered_work_count}건`);

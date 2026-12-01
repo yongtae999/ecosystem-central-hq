@@ -1,0 +1,56 @@
+[
+  { "name": "뉴트리아", "taxon": "포유류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+
+  { "name": "황소개구리", "taxon": "양서류·파충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "붉은귀거북속 전종", "taxon": "양서류·파충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "리버쿠터", "taxon": "양서류·파충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "중국줄무늬목거북", "taxon": "양서류·파충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "악어거북", "taxon": "양서류·파충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "플로리다붉은배거북", "taxon": "양서류·파충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "늑대거북", "taxon": "양서류·파충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+
+  { "name": "블루길", "taxon": "어류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "배스", "taxon": "어류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "브라운송어", "taxon": "어류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+
+  { "name": "미국가재", "taxon": "갑각류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+
+  { "name": "꽃매미", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "붉은불개미", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "등검은말벌", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "갈색날개매미충", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "미국선녀벌레", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "아르헨티나개미", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "긴다리비틀개미", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "빗살무늬미주메뚜기", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "열대불개미", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+  { "name": "열대긴수염개미", "taxon": "곤충류", "category": "고시 교란종", "unit_type": "개체수·kg" },
+
+  { "name": "돼지풀", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "단풍잎돼지풀", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "서양등골나물", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "털물참새피", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "물참새피", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "도깨비가지", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "애기수영", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "가시박", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "서양금혼초", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "미국쑥부쟁이", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "양미역취", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "가시상추", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "갯줄풀", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "영국갯끈풀", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "환삼덩굴", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "마늘냉이", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "돼지풀아재비", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+  { "name": "물여뀌바늘", "taxon": "식물", "category": "고시 교란종", "unit_type": "kg·면적" },
+
+  { "name": "미국수련", "taxon": "식물", "category": "기타 제거대상", "unit_type": "kg·면적" },
+  { "name": "마름", "taxon": "식물", "category": "기타 제거대상", "unit_type": "kg·면적" },
+  { "name": "강준치", "taxon": "어류", "category": "기타 제거대상", "unit_type": "개체수·kg" },
+
+  { "name": "가시대나무", "taxon": "식물", "category": "확인 필요", "unit_type": "kg·면적", "note": "국명 및 고시 여부 확인 필요" },
+
+  { "name": "가시박·환삼덩굴", "taxon": "식물", "category": "묶음 기록", "unit_type": "kg·면적", "note": "천내리 기존 작업일지 묶음 기록(고시 교란종)" },
+  { "name": "미국수련·마름", "taxon": "식물", "category": "묶음 기록", "unit_type": "kg·면적", "note": "두웅습지 기존 작업일지 묶음 기록(기타 제거대상)" }
+]

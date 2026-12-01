@@ -12,16 +12,24 @@
     "work_hours": 6,
     "work_type": "13차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 철거)",
     "worker_count": 5,
-    "area_m2": null,
+    "area_m2": 10000,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 1300, "count": null },
-      { "species": "황소개구리", "kg": 0, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 1300,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 0,
+        "count": null
+      }
     ],
     "harvest_kg": 1300,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 13차 외래생물 방제 완료 (미국수련·마름 1,300kg 제거, 황소개구리 0kg, 인원 5명, 6시간)",
-    "note": "미국수련 중복 제거·주변 정리, 통발 철거",
-    "source": "외래생물 방제작업 결과표(261104).hwpx",
+    "note": "미국수련 중복 제거·주변 정리, 통발 철거 / 중복 제거 작업 포함 (현장조사표 100×100㎡)",
+    "source": "외래생물 방제작업 결과표(261104).hwpx / 생태계교란식물 제거사업 현장조사표(261104).hwp",
     "needs_check": false,
     "status": "완료"
   },
@@ -40,14 +48,22 @@
     "worker_count": 4,
     "area_m2": 2000,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 1000, "count": null },
-      { "species": "황소개구리", "kg": 0, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 1000,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 0,
+        "count": null
+      }
     ],
     "harvest_kg": 1000,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 12차 외래생물 방제 완료 (미국수련·마름 1,000kg 제거, 현장조사표 면적 2,000㎡, 황소개구리 미포획, 인원 4명, 6시간)",
     "note": "통발 수거(미포획), 현장조사표 면적 20×100㎡",
-    "source": "외래생물 방제작업 결과표(261029).hwpx",
+    "source": "외래생물 방제작업 결과표(261029).hwpx / 생태계교란식물 제거사업 현장조사표(261029).hwp",
     "needs_check": false,
     "status": "완료"
   },
@@ -64,16 +80,24 @@
     "work_hours": 6,
     "work_type": "11차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 설치)",
     "worker_count": 4,
-    "area_m2": null,
+    "area_m2": 2000,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 1100, "count": null },
-      { "species": "황소개구리", "kg": 0, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 1100,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 0,
+        "count": null
+      }
     ],
     "harvest_kg": 1100,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 11차 외래생물 방제 완료 (미국수련·마름 1,100kg 제거, 황소개구리 0kg, 인원 4명, 6시간)",
     "note": "통발 설치",
-    "source": "외래생물 방제작업 결과표(261028).hwpx",
+    "source": "외래생물 방제작업 결과표(261028).hwpx / 생태계교란식물 제거사업 현장조사표(261028).hwp",
     "needs_check": false,
     "status": "완료"
   },
@@ -90,16 +114,24 @@
     "work_hours": 6,
     "work_type": "10차 외래생물 방제 (장대 낫 줄기 밑부분 제거)",
     "worker_count": 4,
-    "area_m2": null,
+    "area_m2": 2000,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 1000, "count": null },
-      { "species": "황소개구리", "kg": 0, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 1000,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 0,
+        "count": null
+      }
     ],
     "harvest_kg": 1000,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 10차 외래생물 방제 완료 (미국수련·마름 1,000kg 제거, 황소개구리 미포획, 인원 4명, 6시간)",
     "note": "장대 낫으로 줄기 밑부분 제거, 황소개구리 미포획",
-    "source": "외래생물 방제작업 결과표(261022).hwpx",
+    "source": "외래생물 방제작업 결과표(261022).hwpx / 생태계교란식물 제거사업 현장조사표(261022).hwp",
     "needs_check": false,
     "status": "완료"
   },
@@ -116,16 +148,24 @@
     "work_hours": 6,
     "work_type": "9차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 포획)",
     "worker_count": 6,
-    "area_m2": null,
+    "area_m2": 2000,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 1300, "count": null },
-      { "species": "황소개구리", "kg": 1, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 1300,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 1,
+        "count": null
+      }
     ],
     "harvest_kg": 1301,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 9차 외래생물 방제 완료 (미국수련·마름 1,300kg 제거, 황소개구리 1kg 포획, 인원 6명, 6시간)",
     "note": "",
-    "source": "외래생물 방제작업 결과표(261021).hwpx",
+    "source": "외래생물 방제작업 결과표(261021).hwpx / 생태계교란식물 제거사업 현장조사표(261021).hwp",
     "needs_check": false,
     "status": "완료"
   },
@@ -144,7 +184,11 @@
     "worker_count": 4,
     "area_m2": 42000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 2000, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 2000,
+        "count": null
+      }
     ],
     "harvest_kg": 2000,
     "location": "충청남도 금산군 제원면 천내리습지 1·2·3구간",
@@ -169,7 +213,11 @@
     "worker_count": 5,
     "area_m2": 36000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 2200, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 2200,
+        "count": null
+      }
     ],
     "harvest_kg": 2200,
     "location": "충청남도 금산군 제원면 천내리습지 1·2·3구간",
@@ -187,20 +235,31 @@
     "project_title": "2026년 두웅습지 외래생물 실태조사 및 확산방지 용역",
     "round": 8,
     "date": "2026-10-15",
-    "start_time": "",
-    "end_time": "",
-    "work_hours": null,
-    "work_type": "8차 외래생물 방제 (결과표 확인 필요)",
-    "worker_count": null,
-    "area_m2": null,
-    "species_results": [],
-    "harvest_kg": null,
+    "start_time": "07:50",
+    "end_time": "14:50",
+    "work_hours": 6,
+    "work_type": "8차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 포획)",
+    "worker_count": 4,
+    "area_m2": 2500,
+    "species_results": [
+      {
+        "species": "미국수련·마름",
+        "kg": 900,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 1,
+        "count": null
+      }
+    ],
+    "harvest_kg": 901,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
-    "summary": "두웅습지 8차 방제작업 결과표 확인 후 지부 직접 입력 필요",
-    "note": "결과표 확인 필요",
-    "source": "외래생물 방제작업 결과표(261015).hwpx",
-    "needs_check": true,
-    "status": "미입력"
+    "summary": "두웅습지 8차 외래생물 방제 완료 (미국수련·마름 900kg 제거, 황소개구리 1kg 포획, 현장조사표 면적 2,500㎡, 인원 4명, 6시간)",
+    "note": "현장조사표 면적 50×50㎡",
+    "source": "외래생물 방제작업 결과표(261015).hwpx / 생태계교란식물 제거사업 현장조사표(261015).hwp",
+    "needs_check": false,
+    "status": "완료"
   },
   {
     "id": "act-dcs-doowoong-07",
@@ -215,16 +274,24 @@
     "work_hours": 6,
     "work_type": "7차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 포획)",
     "worker_count": 5,
-    "area_m2": null,
+    "area_m2": 2500,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 1200, "count": null },
-      { "species": "황소개구리", "kg": 2, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 1200,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 2,
+        "count": null
+      }
     ],
     "harvest_kg": 1202,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 7차 외래생물 방제 완료 (미국수련·마름 1,200kg 제거, 황소개구리 2kg 포획, 인원 5명, 6시간)",
     "note": "",
-    "source": "외래생물 방제작업 결과표(261014).hwpx",
+    "source": "외래생물 방제작업 결과표(261014).hwpx / 생태계교란식물 제거사업 현장조사표(261014).hwp",
     "needs_check": false,
     "status": "완료"
   },
@@ -241,16 +308,24 @@
     "work_hours": 6,
     "work_type": "6차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 포획)",
     "worker_count": 4,
-    "area_m2": null,
+    "area_m2": 2500,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 900, "count": null },
-      { "species": "황소개구리", "kg": 1, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 900,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 1,
+        "count": null
+      }
     ],
     "harvest_kg": 901,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 6차 외래생물 방제 완료 (미국수련·마름 900kg 제거, 황소개구리 1kg 포획, 인원 4명, 6시간)",
     "note": "",
-    "source": "외래생물 방제작업 결과표(261008).hwpx",
+    "source": "외래생물 방제작업 결과표(261008).hwpx / 생태계교란식물 제거사업 현장조사표(261008).hwp",
     "needs_check": false,
     "status": "완료"
   },
@@ -262,20 +337,31 @@
     "project_title": "2026년 두웅습지 외래생물 실태조사 및 확산방지 용역",
     "round": 5,
     "date": "2026-10-07",
-    "start_time": "",
-    "end_time": "",
-    "work_hours": null,
-    "work_type": "5차 외래생물 방제 (결과표 확인 필요)",
-    "worker_count": null,
-    "area_m2": null,
-    "species_results": [],
-    "harvest_kg": null,
+    "start_time": "07:30",
+    "end_time": "13:50",
+    "work_hours": 6,
+    "work_type": "5차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 포획)",
+    "worker_count": 6,
+    "area_m2": 2500,
+    "species_results": [
+      {
+        "species": "미국수련·마름",
+        "kg": 1000,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 1,
+        "count": null
+      }
+    ],
+    "harvest_kg": 1001,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
-    "summary": "두웅습지 5차 방제작업 결과표 확인 후 지부 직접 입력 필요",
-    "note": "결과표 확인 필요",
-    "source": "외래생물 방제작업 결과표(261007).hwpx",
-    "needs_check": true,
-    "status": "미입력"
+    "summary": "두웅습지 5차 외래생물 방제 완료 (미국수련·마름 1,000kg 제거, 황소개구리 1kg 포획, 현장조사표 면적 2,500㎡, 인원 6명, 6시간)",
+    "note": "현장조사표 면적 50×50㎡",
+    "source": "외래생물 방제작업 결과표(261007).hwpx / 생태계교란식물 제거사업 현장조사표(261007).hwp",
+    "needs_check": false,
+    "status": "완료"
   },
   {
     "id": "act-dcs-doowoong-04",
@@ -290,16 +376,24 @@
     "work_hours": 6,
     "work_type": "4차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 포획)",
     "worker_count": 4,
-    "area_m2": null,
+    "area_m2": 2500,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 600, "count": null },
-      { "species": "황소개구리", "kg": 1, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 600,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 1,
+        "count": null
+      }
     ],
     "harvest_kg": 601,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 4차 외래생물 방제 완료 (미국수련·마름 600kg 제거, 황소개구리 1kg 포획, 인원 4명, 6시간)",
     "note": "",
-    "source": "외래생물 방제작업 결과표(260930).hwpx",
+    "source": "외래생물 방제작업 결과표(260930).hwpx / 생태계교란식물 제거사업 현장조사표(260930).hwp",
     "needs_check": false,
     "status": "완료"
   },
@@ -318,7 +412,11 @@
     "worker_count": 5,
     "area_m2": 42000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 2000, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 2000,
+        "count": null
+      }
     ],
     "harvest_kg": 2000,
     "location": "충청남도 금산군 제원면 천내리습지 1·2·3구간",
@@ -342,17 +440,24 @@
     "work_type": "3차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 포획)",
     "worker_count": 3,
     "area_m2": 2500,
-    "area_needs_check": true,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 400, "count": null },
-      { "species": "황소개구리", "kg": 2, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 400,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 2,
+        "count": null
+      }
     ],
     "harvest_kg": 402,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 3차 외래생물 방제작업 완료 (미국수련·마름 400kg, 황소개구리 2kg, 인원 3명, 6시간)",
-    "note": "기존 면적 2,500㎡ 근거 문서 확인 필요",
-    "source": "외래생물 방제작업 결과표(260923).hwpx",
-    "needs_check": true,
+    "note": "현장조사표 면적 50×50㎡",
+    "source": "외래생물 방제작업 결과표(260923).hwpx / 생태계교란식물 제거사업 현장조사표(260923).hwp",
+    "needs_check": false,
     "status": "완료"
   },
   {
@@ -369,17 +474,24 @@
     "work_type": "2차 외래생물 방제 (뿌리·줄기 뽑기 및 통발 포획)",
     "worker_count": 5,
     "area_m2": 2500,
-    "area_needs_check": true,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 500, "count": null },
-      { "species": "황소개구리", "kg": 3, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 500,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 3,
+        "count": null
+      }
     ],
     "harvest_kg": 503,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 2차 외래생물 방제작업 완료 (미국수련·마름 500kg, 황소개구리 3kg, 인원 5명, 6시간)",
-    "note": "기존 면적 2,500㎡ 근거 문서 확인 필요",
-    "source": "외래생물 방제작업 결과표(260922).hwpx",
-    "needs_check": true,
+    "note": "현장조사표 면적 50×50㎡",
+    "source": "외래생물 방제작업 결과표(260922).hwpx / 생태계교란식물 제거사업 현장조사표(260922).hwp",
+    "needs_check": false,
     "status": "완료"
   },
   {
@@ -397,7 +509,11 @@
     "worker_count": 5,
     "area_m2": 48000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 2000, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 2000,
+        "count": null
+      }
     ],
     "harvest_kg": 2000,
     "location": "충청남도 금산군 제원면 천내리습지 2·1구간 (B구간 중간~A구간 진입방향)",
@@ -421,17 +537,24 @@
     "work_type": "1차 외래생물 방제작업 (뿌리·줄기 뽑기 및 통발 설치)",
     "worker_count": 4,
     "area_m2": 2500,
-    "area_needs_check": true,
     "species_results": [
-      { "species": "미국수련·마름", "kg": 200, "count": null },
-      { "species": "황소개구리", "kg": 0, "count": null }
+      {
+        "species": "미국수련·마름",
+        "kg": 200,
+        "count": null
+      },
+      {
+        "species": "황소개구리",
+        "kg": 0,
+        "count": null
+      }
     ],
     "harvest_kg": 200,
     "location": "충청남도 태안군 원북면 신두리 1417 두웅습지 람사르습지보호지역",
     "summary": "두웅습지 1차 외래생물 방제작업 완료 (미국수련·마름 200kg, 황소개구리 0kg, 인원 4명, 6시간)",
-    "note": "통발 설치 완료 / 기존 면적 2,500㎡ 근거 문서 확인 필요",
-    "source": "외래생물 방제작업 결과표(260911).hwpx",
-    "needs_check": true,
+    "note": "통발 설치 완료 (현장조사표 면적 50×50㎡)",
+    "source": "외래생물 방제작업 결과표(260911).hwpx / 생태계교란식물 제거사업 현장조사표(260911).hwp",
+    "needs_check": false,
     "status": "완료"
   },
   {
@@ -449,7 +572,11 @@
     "worker_count": 6,
     "area_m2": 30000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 1700, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 1700,
+        "count": null
+      }
     ],
     "harvest_kg": 1700,
     "location": "충청남도 금산군 제원면 천내리습지 3구간 (시작지점~중간부)",
@@ -474,7 +601,11 @@
     "worker_count": 5,
     "area_m2": 30000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 1450, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 1450,
+        "count": null
+      }
     ],
     "harvest_kg": 1450,
     "location": "충청남도 금산군 제원면 천내리습지 2·3구간",
@@ -499,7 +630,11 @@
     "worker_count": 6,
     "area_m2": 36000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 1200, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 1200,
+        "count": null
+      }
     ],
     "harvest_kg": 1200,
     "location": "충청남도 금산군 제원면 천내리습지 1·2구간",
@@ -524,7 +659,11 @@
     "worker_count": 5,
     "area_m2": 48000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 800, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 800,
+        "count": null
+      }
     ],
     "harvest_kg": 800,
     "location": "충청남도 금산군 제원면 천내리습지 일원",
@@ -549,7 +688,11 @@
     "worker_count": 4,
     "area_m2": 18000,
     "species_results": [
-      { "species": "가시박·환삼덩굴", "kg": 80, "count": null }
+      {
+        "species": "가시박·환삼덩굴",
+        "kg": 80,
+        "count": null
+      }
     ],
     "harvest_kg": 80,
     "location": "충청남도 금산군 제원면 천내리습지 상류부",

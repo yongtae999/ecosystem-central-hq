@@ -324,7 +324,7 @@ class BranchMonitorApp {
     const areaEl = document.getElementById('stat-total-area');
     if (areaEl) {
       areaEl.textContent = unverifiedArea > 0
-        ? `확인 ${confirmedArea.toLocaleString()} ㎡ / 확인 필요 ${unverifiedArea.toLocaleString()} ㎡`
+        ? `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()} ㎡ / 확인 필요 ${unverifiedArea.toLocaleString()} ㎡`
         : `${confirmedArea.toLocaleString()} ㎡`;
     }
 
@@ -367,8 +367,8 @@ class BranchMonitorApp {
       const confirmedAreaNum = Number(p.confirmed_area_m2 ?? p.total_area_m2) || 0;
       const unverifiedAreaNum = Number(p.unverified_area_m2) || 0;
       const areaLine = unverifiedAreaNum > 0
-        ? `확인된 면적 ${confirmedAreaNum.toLocaleString()}㎡ / <span style="color:#fbbf24;">확인 필요 ${unverifiedAreaNum.toLocaleString()}㎡</span>`
-        : `확인된 면적 ${confirmedAreaNum.toLocaleString()}㎡`;
+        ? `누적 작업면적(중복 포함) ${confirmedAreaNum.toLocaleString()}㎡ / <span style="color:#fbbf24;">확인 필요 ${unverifiedAreaNum.toLocaleString()}㎡</span>`
+        : `누적 작업면적(중복 포함) ${confirmedAreaNum.toLocaleString()}㎡`;
       const missingParts = [];
       if (p.area_only_missing_count > 0) missingParts.push(`면적만 미입력 ${p.area_only_missing_count}건`);
       if (p.unentered_work_count > 0) missingParts.push(`실적 전체 미입력 ${p.unentered_work_count}건`);
@@ -643,8 +643,8 @@ class BranchMonitorApp {
       const confirmedArea = Number(p.confirmed_area_m2 ?? p.total_area_m2) || 0;
       const unverifiedArea = Number(p.unverified_area_m2) || 0;
       const areaSummary = unverifiedArea > 0
-        ? `확인된 면적 ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
-        : `확인된 면적 ${confirmedArea.toLocaleString()}㎡`;
+        ? `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
+        : `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()}㎡`;
       const projectPopup = new maplibregl.Popup({ offset: [0, -60], closeButton: false, closeOnClick: false }).setHTML(`
         <div style="color: #0f172a; padding: 6px; font-family: Pretendard, sans-serif; max-width: 240px;">
           <b style="color: #059669; font-size: 0.88rem;">🌿 ${p.title}</b>
