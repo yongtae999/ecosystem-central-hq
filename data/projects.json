@@ -26,8 +26,6 @@
     "target_area_m2": null,
     "legacy_total_area_m2": 162000,
     "legacy_total_harvest_kg": 5130,
-    "drone_flights": 48,
-    "drone_flights_needs_check": true,
     "live_dashboard_url": "https://yongtae999.github.io/geumgang-drone-monitor/",
     "is_representative": true,
     "features": [
@@ -70,17 +68,14 @@
     "target_area_m2": null,
     "legacy_total_area_m2": 45000,
     "legacy_total_harvest_kg": 200,
-    "drone_flights": 6,
-    "drone_flights_needs_check": true,
     "live_dashboard_url": "https://yongtae999.github.io/geumgang-drone-monitor/?project=doowoong",
     "is_representative": false,
     "features": [
       "람사르습지 사구 배후 식생 보호",
-      "황소개구리 포획통발 15개소 가동",
+      "황소개구리 통발 포획",
       "미국수련·마름 집중 굴취",
       "금개구리 혼획 방지 안전관리"
     ],
-    "features_needs_check": ["황소개구리 포획통발 15개소 가동"],
     "desc": "두웅습지 람사르습지보호지역 외래생물 실태조사 및 확산방지 용역 (2026-08-10 ~ 2026-11-30, 13회 완료 · 준공 19,272,246원)"
   },
   {

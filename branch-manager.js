@@ -306,16 +306,7 @@ class BranchManager {
         contractLine = `<div class="project-sub-row">📑 ${budgetHtml}${siteAreaText}</div>`;
       }
 
-      // Drone flights (keep value, show 확인 필요 badge if unverified)
-      let droneHtml = '';
-      if (proj.drone_flights > 0) {
-        const droneCheck = proj.drone_flights_needs_check
-          ? ` <span class="needs-check-badge">확인 필요</span>`
-          : '';
-        droneHtml = `<div class="project-sub-row">🛸 드론 비행: ${proj.drone_flights}회${droneCheck}</div>`;
-      }
-
-      // Unverified features (e.g. 황소개구리 포획통발 15개소 가동)
+      // Unverified features (if any)
       let unverifiedFeaturesHtml = '';
       if (Array.isArray(proj.features_needs_check) && proj.features_needs_check.length > 0) {
         unverifiedFeaturesHtml = proj.features_needs_check.map(f =>
@@ -344,7 +335,6 @@ class BranchManager {
         ${lastActRowHtml}
         ${speciesTotalsLine}
         ${contractLine}
-        ${droneHtml}
         ${unverifiedFeaturesHtml}
         <div class="project-btn-row">
           <button type="button" class="btn-tactical secondary" style="flex: 1; padding: 5px 6px; font-size: 0.72rem;" onclick="window.mapCtrl.flyToProject('${proj.id}')" title="해당 사업지 맵 위치로 이동">

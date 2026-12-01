@@ -636,7 +636,6 @@ class DataStore {
       let projNeedsCheckCount = needsCheckActsCount;
       if (p.needs_check) projNeedsCheckCount += 1;
       if (p.contract_method_needs_check) projNeedsCheckCount += 1;
-      if (p.drone_flights_needs_check) projNeedsCheckCount += 1;
       if (Array.isArray(p.features_needs_check)) projNeedsCheckCount += p.features_needs_check.length;
 
       // total_area_m2는 확인된 확정 면적만 반영, 확인 필요 면적은 unverified_area_m2로 분리

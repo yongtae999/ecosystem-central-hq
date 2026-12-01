@@ -197,8 +197,7 @@ class ExcelExporter {
       ['누적 수거량(kg)', proj.total_harvest_kg || 0, ''],
       ['누적 동물 개체수(마리)', proj.has_animal_count_recorded ? (proj.total_animal_count || 0) : '미기록', ''],
       ['작업 횟수', `총 ${proj.work_count || 0}회 (실적 입력 ${proj.entered_work_count || 0}회)`, ''],
-      ['연인원(명)', proj.total_workers || 0, ''],
-      ['드론 비행(회)', proj.drone_flights || 0, proj.drone_flights_needs_check ? '확인 필요' : '']
+      ['연인원(명)', proj.total_workers || 0, '']
     ];
 
     const speciesRows = [
@@ -225,7 +224,6 @@ class ExcelExporter {
     const checkRows = [['구분', '항목', '내용']];
     if (proj.needs_check) checkRows.push(['사업', '전반 확인', proj.needs_check_label || '확인 필요']);
     if (proj.contract_method_needs_check) checkRows.push(['계약', '계약방법', '계약방법 확인 후 입력 필요']);
-    if (proj.drone_flights_needs_check) checkRows.push(['드론', `비행 ${proj.drone_flights}회`, '근거 문서 확인 필요']);
     (proj.features_needs_check || []).forEach(f => checkRows.push(['시설/특이사항', f, '근거 확인 필요']));
     // 작업일지 확인필요항목: 날짜·차수 오름차순 정렬
     ds.getActiveActivities()
