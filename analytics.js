@@ -131,9 +131,9 @@ class AnalyticsManager {
     const activeBranchesEl = document.getElementById('kpi-active-branches');
     const activeBranchesNoteEl = document.getElementById('kpi-active-branches-note');
 
-    // 1. 면적 KPI 분리: 확인된 면적 332,000㎡ / 확인 필요 7,500㎡ + 면적만 미입력 / 실적 전체 미입력
+    // 1. 누적 작업면적(중복 포함) KPI (확인 필요 면적 별도 분리)
     if (totalAreaEl) {
-      totalAreaEl.textContent = `확인된 면적 ${summary.confirmedArea.toLocaleString()}`;
+      totalAreaEl.textContent = summary.confirmedArea.toLocaleString();
     }
     if (areaNoteEl) {
       const parts = [];
@@ -146,16 +146,14 @@ class AnalyticsManager {
       if (missingParts.length > 0) {
         parts.push(missingParts.join(' / '));
       }
-      areaNoteEl.textContent = parts.length > 0 ? parts.join(' · ') : '전 회차 면적 확인 완료';
+      areaNoteEl.textContent = parts.length > 0 ? parts.join(' · ') : '확인 필요 면적 0 · 전 회차 입력 완료';
       areaNoteEl.className = parts.length > 0 ? 'kpi-sub-note warn' : 'kpi-sub-note';
     }
 
-    // 2. 수거량·연인원·작업 횟수 (작업 22회(실적 입력 20회))
+    // 2. 수거량·연인원·작업 횟수 (작업 22회(입력 22회))
     if (totalHarvestEl) totalHarvestEl.textContent = summary.totalHarvest.toLocaleString();
     if (harvestNoteEl) {
-      const workLabel = summary.unenteredCount > 0
-        ? `작업 ${summary.totalWorkCount}회(실적 입력 ${summary.enteredWorkCount}회)`
-        : `작업 ${summary.totalWorkCount}회`;
+      const workLabel = `작업 ${summary.totalWorkCount}회(실적 입력 ${summary.enteredWorkCount}회)`;
       harvestNoteEl.textContent = `연인원 ${summary.totalWorkers.toLocaleString()}명 · ${workLabel}`;
       harvestNoteEl.className = summary.unenteredCount > 0 ? 'kpi-sub-note warn' : 'kpi-sub-note';
     }
@@ -373,7 +371,7 @@ class AnalyticsManager {
                 const b = officialBranches[idx];
                 if (dsLabel.includes('면적')) {
                   const unv = b && b.unverified_work_area_m2 > 0 ? ` / 확인 필요 ${b.unverified_work_area_m2.toLocaleString()}㎡` : '';
-                  return `확인된 면적: ${rawArea.toLocaleString()} ㎡${unv}`;
+                  return `누적 작업면적(중복 포함): ${rawArea.toLocaleString()} ㎡${unv}`;
                 } else {
                   return `수거량: ${rawHarvest.toLocaleString()} kg`;
                 }

@@ -56,7 +56,7 @@ class ExcelExporter {
 
     const header = [
       '일자', '차수', '작업구분/방법', '작업시간', '실작업(h)', '인원(명)',
-      '확인면적(㎡)', '확인필요면적(㎡)',
+      '누적 작업면적(중복 포함)(㎡)', '확인필요면적(㎡)',
       ...spCols.map(s => `${s}(kg)`),
       '수거합계(kg)', '동물개체수(마리)', '안전점검', '혼획여부', '근거문서', '상태/비고'
     ];
@@ -181,14 +181,16 @@ class ExcelExporter {
       ['사업 기간', ds.formatProjectPeriod(proj), proj.period_progress_pct !== null ? `기간 경과율 ${proj.period_progress_pct}%` : ''],
       ['계약일', proj.contract_date || '미입력', ''],
       ['계약금액(원)', proj.contract_amount || '', proj.contract_tax_exempt ? '부가가치세 면세' : ''],
-      ['계약방법', proj.contract_method || '미입력', proj.contract_method_needs_check ? '확인 필요' : ''],
+      ['계약방법', proj.contract_method || '미입력', proj.contract_method_needs_check ? '확인 필요' : (proj.contract_source || '')],
+      ['준공금액(원)', proj.completion_amount || '미입력', proj.completion_amount ? '준공신고서 기준' : ''],
+      ['준공일', proj.completion_date || '미입력', ''],
       ['상태', proj.status === 'completed' ? '완료' : (proj.status === 'ongoing' ? '진행 중' : '대기'), ''],
       ['사업대상지 면적(㎡, 참고)', proj.site_area_m2 || '미입력', proj.site_area_m2 ? '진행률·달성도 산출 미반영' : ''],
       ['제거 목표 면적(㎡)', proj.target_area_m2 || '미입력', ''],
       ['목표 제거량(kg)', proj.target_harvest_kg || '미입력', ''],
       ['동물류 목표 개체수', proj.target_animal_count || '미입력', ''],
       ['목표 대비 실적률(%)', proj.target_progress_pct !== null ? `${proj.target_progress_pct}%` : '목표 미입력', proj.target_progress_basis ? `${proj.target_progress_basis} 기준` : ''],
-      ['확인된 작업 면적(㎡)', proj.confirmed_area_m2 || 0, ''],
+      ['누적 작업면적(중복 포함)(㎡)', proj.confirmed_area_m2 || 0, ''],
       ['확인 필요 면적(㎡)', proj.unverified_area_m2 || 0, proj.unverified_area_m2 > 0 ? '근거 확인 필요' : ''],
       ['면적만 미입력(건)', proj.area_only_missing_count || 0, ''],
       ['실적 전체 미입력(건)', proj.unentered_work_count || 0, ''],
@@ -254,7 +256,7 @@ class ExcelExporter {
 
     const rows = [[
       '지부명', '상태', '전체 사업수', '진행 중', '완료', '대기',
-      '계약금액 합계(원)', '확인된 면적(㎡)', '확인 필요 면적(㎡)',
+      '계약금액 합계(원)', '누적 작업면적(중복 포함)(㎡)', '확인 필요 면적(㎡)',
       '수거량 합계(kg)', '동물 개체수(마리)', '연인원(명)',
       '작업 횟수(전체)', '실적 입력 횟수', '확인 필요 건수'
     ]];
@@ -413,7 +415,7 @@ class ExcelExporter {
         '식물 (목표 입력 사업)',
         taxonTargetPerf['식물'].speciesSet.size,
         `${plantTargetSum.toLocaleString()}㎡`,
-        `확인면적 ${plantTargetConfirmedArea.toLocaleString()}㎡ / 수거 ${taxonTargetPerf['식물'].kg.toLocaleString()}kg`,
+        `누적 작업면적(중복 포함) ${plantTargetConfirmedArea.toLocaleString()}㎡ / 수거 ${taxonTargetPerf['식물'].kg.toLocaleString()}kg`,
         pct,
         plantTargetUnverifiedArea > 0 ? `확인 필요 면적 ${plantTargetUnverifiedArea.toLocaleString()}㎡ 별도` : ''
       ]);
@@ -434,7 +436,7 @@ class ExcelExporter {
         '식물 (목표 미입력 사업 실적)',
         taxonNoTargetPerf['식물'].speciesSet.size,
         '목표 미입력',
-        `확인면적 ${plantNoTargetConfirmedArea.toLocaleString()}㎡ / 수거 ${taxonNoTargetPerf['식물'].kg.toLocaleString()}kg`,
+        `누적 작업면적(중복 포함) ${plantNoTargetConfirmedArea.toLocaleString()}㎡ / 수거 ${taxonNoTargetPerf['식물'].kg.toLocaleString()}kg`,
         '목표 미입력',
         plantNoTargetUnverifiedArea > 0 ? `확인 필요 면적 ${plantNoTargetUnverifiedArea.toLocaleString()}㎡ 별도` : ''
       ]);

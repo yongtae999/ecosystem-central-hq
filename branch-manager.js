@@ -142,7 +142,7 @@ class BranchManager {
           👤 ${branch.leader ? branch.leader : ''} ${branch.manager ? `· ${branch.manager}` : ''}
         </div>
         <div class="branch-stats-row">
-          <span>확인 면적: <b>${areaDisplay}</b></span>
+          <span>누적 작업면적(중복 포함): <b>${areaDisplay}</b></span>
           <span>수거량: <b style="color: ${hasProjects ? '#34d399' : '#94a3b8'};">${harvestDisplay}</b></span>
         </div>
         ${hasProjects && branch.total_workers > 0 ? `
@@ -233,12 +233,12 @@ class BranchManager {
         ? window.dataStore.formatProjectPeriod(proj)
         : (proj.period_start ? `${proj.period_start} ~ ${proj.period_end || ''}` : (proj.period || ''));
 
-      // Area display: 확인된 면적 vs 확인 필요 면적 분리
+      // Area display: 누적 작업면적(중복 포함) vs 확인 필요 면적 분리
       const confirmedAreaNum = Number(proj.confirmed_area_m2 ?? proj.total_area_m2) || 0;
       const unverifiedAreaNum = Number(proj.unverified_area_m2) || 0;
       const areaLineText = unverifiedAreaNum > 0
-        ? `확인된 면적 <b>${confirmedAreaNum.toLocaleString()}㎡</b> / <span style="color:#fbbf24;">확인 필요 <b>${unverifiedAreaNum.toLocaleString()}㎡</b></span>`
-        : `확인된 면적 <b>${confirmedAreaNum.toLocaleString()}㎡</b>`;
+        ? `누적 작업면적(중복 포함) <b>${confirmedAreaNum.toLocaleString()}㎡</b> / <span style="color:#fbbf24;">확인 필요 <b>${unverifiedAreaNum.toLocaleString()}㎡</b></span>`
+        : `누적 작업면적(중복 포함) <b>${confirmedAreaNum.toLocaleString()}㎡</b>`;
 
       // Missing breakdown: 면적만 미입력 N건 / 실적 전체 미입력 N건
       const missingParts = [];
@@ -292,13 +292,16 @@ class BranchManager {
         ? `예산: <b>${proj.budget_type}</b>`
         : `예산: <span class="needs-check-badge">확인 필요</span>`;
       const siteAreaText = proj.site_area_m2 ? ` · 사업대상지(참고) ${Number(proj.site_area_m2).toLocaleString()}㎡` : '';
+      const completionText = proj.completion_amount
+        ? ` · 준공 <b>${Number(proj.completion_amount).toLocaleString()}원</b>${proj.completion_date ? ` (${proj.completion_date})` : ''}`
+        : '';
       let contractLine = '';
       if (proj.contract_amount) {
         const amtText = `${Number(proj.contract_amount).toLocaleString()}원${proj.contract_tax_exempt ? '(면세)' : ''}`;
         const methodText = proj.contract_method
           ? proj.contract_method
           : (proj.contract_method_needs_check ? '<span class="needs-check-badge">계약방법 확인 필요</span>' : '미입력');
-        contractLine = `<div class="project-sub-row">📑 ${budgetHtml} · 계약: <b>${amtText}</b> · ${methodText}${siteAreaText}</div>`;
+        contractLine = `<div class="project-sub-row">📑 ${budgetHtml} · 계약: <b>${amtText}</b> · ${methodText}${completionText}${siteAreaText}</div>`;
       } else {
         contractLine = `<div class="project-sub-row">📑 ${budgetHtml}${siteAreaText}</div>`;
       }

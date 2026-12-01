@@ -669,8 +669,8 @@ class DataStore {
       if (workCount > 0) {
         const stateWord = p.status === 'completed' ? '완료' : '진행';
         const areaText = unverifiedArea > 0
-          ? `확인된 면적 ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
-          : `확인된 면적 ${confirmedArea.toLocaleString()}㎡`;
+          ? `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()}㎡ / 확인 필요 ${unverifiedArea.toLocaleString()}㎡`
+          : `누적 작업면적(중복 포함) ${confirmedArea.toLocaleString()}㎡`;
         const workCountText = unenteredCount > 0
           ? `작업 ${workCount}회(실적 입력 ${enteredCount}회) ${stateWord}`
           : `${workCount}차 작업 ${stateWord}`;
