@@ -2046,3 +2046,134 @@ body {
   border-color: rgba(245, 158, 11, 0.4);
   background: rgba(245, 158, 11, 0.06);
 }
+
+/* ===================================================================
+   STAGE 2: EVALUATION GUIDELINE, PROGRESS, STALE WARNING & EXCEL UI
+   =================================================================== */
+.progress-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.69rem;
+  color: #93c5fd;
+  margin-top: 4px;
+  padding: 4px 7px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 5px;
+}
+
+.stale-warning-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  background: rgba(234, 179, 8, 0.22);
+  color: #fde047;
+  border: 1px solid rgba(234, 179, 8, 0.6);
+}
+
+.branch-perf-table-wrap {
+  margin-top: 8px;
+  background: rgba(6, 9, 14, 0.45);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.branch-perf-table-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+
+.branch-perf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.68rem;
+  color: #cbd5e1;
+}
+
+.branch-perf-table th {
+  font-weight: 700;
+  color: #94a3b8;
+  padding: 4px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.branch-perf-table td {
+  padding: 4px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.act-species-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.photo-phase-select {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  right: 4px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 4px;
+  font-size: 0.65rem;
+  padding: 2px 3px;
+}
+
+.excel-report-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.excel-report-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.excel-report-btn:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: rgba(56, 189, 248, 0.65);
+  transform: translateY(-1px);
+}
+
+.excel-report-btn i {
+  font-size: 1.25rem;
+  width: 24px;
+  text-align: center;
+}
+
+.excel-report-btn b {
+  display: block;
+  font-size: 0.82rem;
+  margin-bottom: 2px;
+}
+
+.excel-report-btn span {
+  display: block;
+  font-size: 0.71rem;
+  color: #94a3b8;
+}

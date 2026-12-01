@@ -21,11 +21,71 @@ class AnalyticsManager {
 
     this.renderKpiStats();
     this.renderCharts();
+    this.renderBranchPerformanceTable();
     this.renderActivityFeed(this.activitiesData);
     if (!this.tabsBound) {
       this.bindChartTabs();
       this.tabsBound = true;
     }
+  }
+
+  /**
+   * 지부별 실적 요약 표 (계약금액, 진행률, 작업 횟수, 확인 필요 건수)
+   */
+  renderBranchPerformanceTable() {
+    const wrap = document.getElementById('branch-performance-table-wrap');
+    if (!wrap) return;
+
+    const nonHq = this.branchesData.filter(b => !b.is_hq);
+    if (nonHq.length === 0) {
+      wrap.innerHTML = '';
+      return;
+    }
+
+    const rowsHtml = nonHq.map(b => {
+      const amtText = b.total_contract_amount > 0
+        ? `${Math.round(b.total_contract_amount / 10000).toLocaleString()}만`
+        : '-';
+      const progText = b.avg_period_progress_pct !== null && b.avg_period_progress_pct !== undefined
+        ? `${b.avg_period_progress_pct}%`
+        : (b.total_projects_count > 0 ? '미산출' : '-');
+      const workText = b.total_work_count > 0
+        ? (b.unentered_work_count > 0 ? `${b.total_work_count}(${b.entered_work_count})` : `${b.total_work_count}회`)
+        : '-';
+      const checkHtml = b.needs_check_count > 0
+        ? `<span class="needs-check-badge" style="font-size:0.62rem; padding:0 4px;">${b.needs_check_count}건</span>`
+        : `<span style="color:#64748b;">0</span>`;
+
+      return `
+        <tr>
+          <td style="text-align:left; font-weight:700; color:#e2e8f0;">${b.short_name}</td>
+          <td>${amtText}</td>
+          <td>${progText}</td>
+          <td>${workText}</td>
+          <td>${checkHtml}</td>
+        </tr>
+      `;
+    }).join('');
+
+    wrap.innerHTML = `
+      <div class="branch-perf-table-title">
+        <span><i class="fa-solid fa-table-list text-cyan"></i> 지부별 계약·진행률·확인 필요 현황</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="branch-perf-table">
+          <thead>
+            <tr>
+              <th style="text-align:left;">지부</th>
+              <th>계약액</th>
+              <th>경과율</th>
+              <th>작업</th>
+              <th>확인필요</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
   }
 
   bindChartTabs() {
@@ -479,7 +539,17 @@ class AnalyticsManager {
       }
 
       const speciesDetail = Array.isArray(act.species_results) && act.species_results.length > 0
-        ? `<div class="activity-species-line">${act.species_results.map(sr => `${sr.species} <b>${Number(sr.kg || 0).toLocaleString()}kg</b>`).join(' · ')}</div>`
+        ? `<div class="activity-species-line">${act.species_results.map(sr => {
+            const cntPart = (sr.count !== null && sr.count !== undefined && sr.count !== '') ? ` (${Number(sr.count).toLocaleString()}마리)` : '';
+            return `${sr.species} <b>${Number(sr.kg || 0).toLocaleString()}kg</b>${cntPart}`;
+          }).join(' · ')}</div>`
+        : '';
+
+      const safetyBycatchParts = [];
+      if (act.safety_checked) safetyBycatchParts.push('🦺 안전점검 완료');
+      if (act.bycatch_occurred) safetyBycatchParts.push(`⚠️ 혼획 발생${act.bycatch_action ? `(${act.bycatch_action})` : ''}`);
+      const safetyLine = safetyBycatchParts.length > 0
+        ? `<div class="activity-note-line" style="color:#93c5fd;">${safetyBycatchParts.join(' · ')}</div>`
         : '';
 
       const checkBadge = act.needs_check
@@ -510,6 +580,7 @@ class AnalyticsManager {
           ${harvestPill}
         </div>
         ${speciesDetail}
+        ${safetyLine}
         <div class="activity-summary">
           ${act.summary || ''}
         </div>

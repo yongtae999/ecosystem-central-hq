@@ -263,6 +263,30 @@ class BranchManager {
         ? `<div class="project-sub-row">📦 종별 합계: ${spTotalsEntries.map(([k, v]) => `${k} <b>${v.toLocaleString()}kg</b>`).join(' · ')}</div>`
         : '';
 
+      // Progress 2종 (사업기간 경과율, 목표 대비 실적률)
+      const periodProgText = proj.period_progress_pct !== null && proj.period_progress_pct !== undefined
+        ? `기간 경과 ${proj.period_progress_pct}%`
+        : '기간 경과 미산출';
+      const targetProgText = proj.target_progress_pct !== null && proj.target_progress_pct !== undefined
+        ? `목표 실적 ${proj.target_progress_pct}% (${proj.target_progress_basis})`
+        : '목표 미입력';
+      const progressRowHtml = `<div class="progress-pill-row"><span>⏱ ${periodProgText}</span><span>🎯 ${targetProgText}</span></div>`;
+
+      // 마지막 작업일지 입력일 및 경과일 + 진행 중 14일 이상 미입력 노란색 경고
+      let lastActRowHtml = '';
+      if (proj.last_activity_date) {
+        const elapsedText = proj.days_since_last_activity !== null ? ` (${proj.days_since_last_activity}일 경과)` : '';
+        const staleBadge = proj.is_stale_14d
+          ? ` <span class="stale-warning-badge"><i class="fa-solid fa-triangle-exclamation"></i> 14일 이상 미입력</span>`
+          : '';
+        lastActRowHtml = `<div class="project-sub-row">🗓 마지막 일지: <b>${proj.last_activity_date}</b>${elapsedText}${staleBadge}</div>`;
+      } else {
+        const staleBadge = proj.is_stale_14d
+          ? ` <span class="stale-warning-badge"><i class="fa-solid fa-triangle-exclamation"></i> 14일 이상 미입력(일지 없음)</span>`
+          : '';
+        lastActRowHtml = `<div class="project-sub-row">🗓 마지막 일지: <span style="color:#94a3b8;">입력 이력 없음</span>${staleBadge}</div>`;
+      }
+
       // Contract info line
       let contractLine = '';
       if (proj.contract_amount) {
@@ -308,6 +332,8 @@ class BranchManager {
           📊 수거 <b>${harvestText}</b>${workersText}${workCountText}
         </div>
         ${missingRowHtml}
+        ${progressRowHtml}
+        ${lastActRowHtml}
         ${speciesTotalsLine}
         ${contractLine}
         ${droneHtml}
